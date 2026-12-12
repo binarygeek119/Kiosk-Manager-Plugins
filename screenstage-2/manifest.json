@@ -1,10 +1,6 @@
 {
   "name": "screenstage-2",
-<<<<<<< HEAD
-  "version": "1.0.32",
-=======
   "version": "1.0.35",
->>>>>>> 04177ec (Close-on-C and auto-relaunch control)
   "port": 9890,
   "ui": {
     "page": "public/settings.html",
@@ -14,45 +10,16 @@
   "api": {
     "base": "/api",
     "routes": [
-      {
-        "op": "libraries",
-        "method": "POST"
-      },
-      {
-        "op": "sync",
-        "method": "POST"
-      },
-      {
-        "op": "status",
-        "method": "GET"
-      },
-      {
-        "op": "test",
-        "method": "POST"
-      },
-      {
-        "op": "spawn-displays",
-        "method": "POST"
-      }
+      { "op": "api/settings", "method": "GET" },
+      { "op": "api/save-settings", "method": "POST" },
+      { "op": "api/libraries", "method": "POST" },
+      { "op": "api/sync", "method": "POST" },
+      { "op": "api/status", "method": "GET" },
+      { "op": "api/test", "method": "POST" },
+      { "op": "api/spawn-displays", "method": "POST" }
     ]
   },
-  "caps": [
-    "net.out"
-  ],
-  "apps": [
-    {"name":"screenstage-display-1","screen":1,"path":"screenstage-display","wantedby":"graphical.target"},
-    {"name":"screenstage-display-2","screen":2,"path":"screenstage-display","wantedby":"graphical.target"},
-    {"name":"screenstage-display-3","screen":3,"path":"screenstage-display","wantedby":"graphical.target"}
-  ],
-  "settings": [
-    {"key":"jellyfinUrl","type":"string","label":"Jellyfin URL","required":true},
-    {"key":"apiKey","type":"string","label":"Jellyfin API key","required":true},
-    {"key":"userId","type":"string","label":"Jellyfin user ID","required":true},
-    {"key":"movieLibrary","type":"string","label":"Movie library"},
-    {"key":"threeDLibrary","type":"string","label":"3D movie library"}
-  ],
+  "caps": ["net.out"],
   "req_km": "1.5.8",
-  "cmds": {
-    "entry": "screenstage-2"
-  }
+  "commands": { "entry": "screenstage-2" }
 }

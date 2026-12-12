@@ -12,17 +12,10 @@
     },
     {
       "name": "screenstage-2",
-<<<<<<< HEAD
-      "version": "1.0.32",
-      "description": "",
-      "author": "",
-      "downloadUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins/releases/download/screenstage-2-v1.0.32/plugin.tar.gz",
-=======
       "version": "1.0.35",
       "description": "",
       "author": "",
       "downloadUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins/releases/download/screenstage-2-v1.0.35/plugin.tar.gz",
->>>>>>> 04177ec (Close-on-C and auto-relaunch control)
       "repositoryUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins"
     }
   ]
