@@ -67,6 +67,15 @@ async function refresh() {
 }
 setInterval(refresh, 1000);
 refresh();
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'c' || e.key === 'C') {
+    if (window.go && window.go.main && window.go.main.App) {
+      window.go.main.App.Close();
+    } else {
+      window.close();
+    }
+  }
+});
 </script>
 </body>
 </html>

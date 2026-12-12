@@ -671,7 +671,25 @@ func spawnDisplays() {
 	c := config()
 	log.Printf("spawnDisplays: assignments=%v", c.Assignments)
 	for screen := range c.Assignments {
-		x, y, w, h := displayGeometry(screen)
+		if _, err := os.Stat(filepath.Join(dataDir, "display-closed-"+screen)); err == nil {
+			log.Printf("spawnDisplays: %s is marked closed, skipping", screen)
+			continue
+		}
+		spawnDisplay(screen, c)
+	}
+}
+
+func spawnDisplaysForce() {
+	c := config()
+	log.Printf("spawnDisplaysForce: assignments=%v", c.Assignments)
+	for screen := range c.Assignments {
+		os.Remove(filepath.Join(dataDir, "display-closed-"+screen))
+		spawnDisplay(screen, c)
+	}
+}
+
+func spawnDisplay(screen string, c Config) {
+	x, y, w, h := displayGeometry(screen)
 		pluginDir := os.Getenv("KIOSK_PLUGIN_ROOT")
 		if pluginDir == "" {
 			pluginDir = filepath.Dir(os.Args[0])
@@ -736,7 +754,6 @@ func spawnDisplays() {
 		} else {
 			log.Println("spawned display for", screen)
 		}
-	}
 }
 
 func getEnv(k, fallback string) string {
@@ -836,7 +853,7 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 		json.NewEncoder(w).Encode(status())
 	})
 	apiMux.HandleFunc("/api/spawn-displays", func(w http.ResponseWriter, r *http.Request) {
-		go spawnDisplays()
+		go spawnDisplaysForce()
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]bool{"started": true})
 	})

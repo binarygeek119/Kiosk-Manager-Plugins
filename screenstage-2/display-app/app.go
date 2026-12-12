@@ -36,6 +36,13 @@ func NewApp(configDir, screen, rotation, library string) *App {
 	return &App{configDir: configDir, screen: screen, rotation: rotation, library: library}
 }
 
+func (a *App) Close() {
+	// persist a closed flag so the plugin does not relaunch this display automatically
+	flagPath := filepath.Join(a.configDir, "display-closed-"+a.screen)
+	os.WriteFile(flagPath, []byte("closed"), 0644)
+	os.Exit(0)
+}
+
 func (a *App) GetState() DisplayState {
 	state := DisplayState{Rotation: a.rotation, Title: "Configure ScreenStage 2"}
 	dbPath := filepath.Join(a.configDir, "metadata.db")
