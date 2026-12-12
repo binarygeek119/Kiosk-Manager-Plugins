@@ -524,16 +524,72 @@ func formatTicks(t int64) string {
 	return fmt.Sprintf("%02d:%02d:%02d", h, m, s)
 }
 
+func browserBinary() string {
+	if v := os.Getenv("KIOSK_BROWSER"); v != "" {
+		if p, err := exec.LookPath(v); err == nil {
+			return p
+		}
+	}
+	for _, candidate := range []string{"google-chrome-stable", "google-chrome", "chromium", "chromium-browser"} {
+		if p, err := exec.LookPath(candidate); err == nil {
+			return p
+		}
+	}
+	for _, candidate := range []string{"/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"} {
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+	return ""
+}
+
+func findXAuthority() string {
+	for _, candidate := range []string{os.Getenv("KIOSK_XAUTHORITY"), os.Getenv("XAUTHORITY")} {
+		if candidate != "" {
+			if _, err := os.Stat(candidate); err == nil {
+				return candidate
+			}
+		}
+	}
+	if candidates, _ := filepath.Glob("/run/user/*/xauth_*"); len(candidates) > 0 {
+		return candidates[0]
+	}
+	if candidates, _ := filepath.Glob("/home/*/.Xauthority"); len(candidates) > 0 {
+		return candidates[0]
+	}
+	return ""
+}
+
 func spawnDisplays() {
 	c := config()
 	for screen := range c.Assignments {
 		urlStr := fmt.Sprintf("http://127.0.0.1:%d/display?screen=%s", port, url.QueryEscape(screen))
-		electron := os.Getenv("ELECTRON_BIN")
-		if electron == "" {
-			electron = "/opt/kiosk-manager/node_modules/.bin/electron"
+		bin := browserBinary()
+		if bin == "" {
+			// fallback to electron if no browser is available
+			electron := os.Getenv("ELECTRON_BIN")
+			if electron == "" {
+				electron = "/opt/kiosk-manager/node_modules/.bin/electron"
+			}
+			cmd := exec.Command(electron, "--no-sandbox", "/opt/kiosk-manager/electron/main.js", "--screen="+screen, "--url="+urlStr)
+			cmd.Env = append(os.Environ(), "DISPLAY="+getEnv("DISPLAY", ":0"), "ELECTRON_DISABLE_SANDBOX=1")
+			cmd.Stdout = nil
+			cmd.Stderr = nil
+			cmd.Start()
+			continue
 		}
-		cmd := exec.Command(electron, "--no-sandbox", "/opt/kiosk-manager/electron/main.js", "--screen="+screen, "--url="+urlStr)
-		cmd.Env = append(os.Environ(), "DISPLAY="+getEnv("DISPLAY", ":0"), "ELECTRON_DISABLE_SANDBOX=1")
+		profile := filepath.Join(os.TempDir(), "screenstage-2", screen)
+		os.MkdirAll(profile, 0700)
+		args := []string{"--kiosk", "--start-fullscreen", "--no-first-run", "--disable-session-crashed-bubble", "--disable-infobars", "--noerrdialogs", "--user-data-dir=" + profile, "--app=" + urlStr}
+		if os.Geteuid() == 0 {
+			args = append(args, "--no-sandbox", "--disable-setuid-sandbox")
+		}
+		cmd := exec.Command(bin, args...)
+		display := getEnv("DISPLAY", ":0")
+		cmd.Env = append(os.Environ(), "DISPLAY="+display)
+		if auth := findXAuthority(); auth != "" {
+			cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
+		}
 		cmd.Stdout = nil
 		cmd.Stderr = nil
 		cmd.Start()
