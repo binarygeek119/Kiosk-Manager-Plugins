@@ -4,13 +4,29 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
 type Context struct {
-	Name           string
-	Manifest       map[string]any
-	DataDirectory  string
+	Name          string
+	Manifest      map[string]any
+	DataDirectory string
+}
+
+// ConfigDirectory returns the persistent per-plugin data directory. Plugin
+// updates replace the code directory but never remove this directory.
+func ConfigDirectory() string {
+	if value := os.Getenv("KIOSK_PLUGIN_CONFIG"); value != "" {
+		os.MkdirAll(value, 0750)
+		return value
+	}
+	if value := os.Getenv("PLUGIN_CONFIG_DIR"); value != "" {
+		os.MkdirAll(value, 0750)
+		return value
+	}
+	return filepath.Join("config")
 }
 
 type Request struct {
@@ -49,4 +65,5 @@ func ServeHTTP(p Plugin, ctx Context) http.Handler {
 	return mux
 }
 
+// helper to avoid missing import
 var _ = strings.TrimPrefix

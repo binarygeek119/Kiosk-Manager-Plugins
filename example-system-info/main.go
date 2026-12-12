@@ -53,10 +53,7 @@ func main() {
 			port = n
 		}
 	}
-	dataDir := "."
-	if v := os.Getenv("KIOSK_PLUGIN_DATA"); v != "" {
-		dataDir = v
-	}
+	dataDir := sdk.ConfigDirectory()
 	ctx := sdk.Context{Name: "example-system-info", DataDirectory: dataDir}
 	plugin := &examplePlugin{}
 	plugin.OnLoad(ctx)

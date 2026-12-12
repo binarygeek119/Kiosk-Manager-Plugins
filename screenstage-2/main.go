@@ -43,10 +43,7 @@ type Config struct {
 }
 
 func init() {
-	dataDir = "."
-	if v := os.Getenv("KIOSK_PLUGIN_DATA"); v != "" {
-		dataDir = v
-	}
+	dataDir = sdk.ConfigDirectory()
 	p := defaultPort
 	if v := os.Getenv("PORT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
