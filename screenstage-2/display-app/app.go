@@ -57,7 +57,7 @@ func (a *App) GetState() DisplayState {
 	var userName, deviceName string
 	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
 	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName); err != nil {
-		// fallback: first movie of the requested library type
+		// fallback: pick a movie from the requested library type
 		assign := a.library
 		if assign == "" {
 			assign = "movies"
@@ -67,8 +67,8 @@ func (a *App) GetState() DisplayState {
 		if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt); err != nil {
 			return state
 		}
-		startedAt = time.Now().UnixMilli()
-		durationMs = rt / 10000
+		startedAt = 0
+		durationMs = 0
 		userName = ""
 		deviceName = ""
 	}
