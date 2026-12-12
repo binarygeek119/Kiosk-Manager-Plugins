@@ -42,13 +42,15 @@ var (
 )
 
 type Config struct {
-	JellyfinURL     string            `json:"jellyfinUrl"`
-	APIKey          string            `json:"apiKey"`
-	UserID          string            `json:"userId"`
-	MovieLibraries  []string          `json:"movieLibrary"`
-	ThreeDLibraries []string          `json:"threeDLibrary"`
-	SyncInterval    int               `json:"syncInterval"`
-	Assignments     map[string]string `json:"assignments"`
+	JellyfinURL      string            `json:"jellyfinUrl"`
+	APIKey           string            `json:"apiKey"`
+	UserID           string            `json:"userId"`
+	MovieLibraries   []string          `json:"movieLibrary"`
+	ThreeDLibraries  []string          `json:"threeDLibrary"`
+	SyncInterval     int               `json:"syncInterval"`
+	Assignments      map[string]string `json:"assignments"`
+	PlaybackUsers    string            `json:"playbackUsers"`
+	PlaybackDevices  string            `json:"playbackDevices"`
 }
 
 func init() {
@@ -230,6 +232,8 @@ func config() Config {
 	if c.Assignments == nil {
 		c.Assignments = map[string]string{}
 	}
+	c.PlaybackUsers = getSetting("playbackUsers", "")
+	c.PlaybackDevices = getSetting("playbackDevices", "")
 	return c
 }
 
