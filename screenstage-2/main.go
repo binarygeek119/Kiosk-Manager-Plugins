@@ -124,6 +124,13 @@ CREATE TABLE IF NOT EXISTS kodi (key TEXT PRIMARY KEY, value TEXT NOT NULL);`
 			json.NewEncoder(w).Encode(map[string]any{"ok": true, "manifest": manifest})
 		})
 	}
+	// ensure every response carries the kiosk token expected by the manager
+	handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if token != "" {
+			w.Header().Set("kiosk-token", token)
+		}
+		handler.ServeHTTP(w, r)
+	})
 	httpServer := &http.Server{Addr: fmt.Sprintf(":%d", port), Handler: handler}
 	go func() {
 		time.Sleep(3 * time.Second)
