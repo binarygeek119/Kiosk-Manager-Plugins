@@ -444,6 +444,29 @@ func libraries() map[string]any {
 	return map[string]any{"libraries": libs}
 }
 
+func testJellyfin(c Config) error {
+	if c.JellyfinURL == "" || c.APIKey == "" || c.UserID == "" {
+		return fmt.Errorf("Jellyfin URL, API key, and user ID are required")
+	}
+	u := strings.TrimRight(c.JellyfinURL, "/") + "/Users/" + c.UserID
+	req, err := http.NewRequest("GET", u, nil)
+	if err != nil {
+		return err
+	}
+	req.Header = http.Header{}
+	req.Header.Set("X-Emby-Authorization", fmt.Sprintf("MediaBrowser Client=ScreenStage 2, Device=Kiosk Manager, DeviceId=screenstage-2, Version=1.0.0, Token=%s", c.APIKey))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		b, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("Jellyfin returned HTTP %d: %s", resp.StatusCode, string(b))
+	}
+	return nil
+}
+
 func status() map[string]any {
 	var last any
 	row := db.QueryRow("SELECT id,started_at,completed_at,items_synced,posters_downloaded,status,error FROM sync_log ORDER BY id DESC LIMIT 1")
@@ -552,6 +575,29 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 	apiMux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(status())
+	})
+	apiMux.HandleFunc("/api/test", func(w http.ResponseWriter, r *http.Request) {
+		c := config()
+		var body map[string]any
+		if r.Body != nil {
+			json.NewDecoder(r.Body).Decode(&body)
+		}
+		if v, ok := body["jellyfinUrl"].(string); ok && v != "" {
+			c.JellyfinURL = v
+		}
+		if v, ok := body["apiKey"].(string); ok {
+			c.APIKey = v
+		}
+		if v, ok := body["userId"].(string); ok {
+			c.UserID = v
+		}
+		err := testJellyfin(c)
+		w.Header().Set("Content-Type", "application/json")
+		if err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"success": false, "message": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"success": true, "message": "Connected to Jellyfin successfully"})
 	})
 	mux.Handle("/api/", apiMux)
 	mux.HandleFunc("/display", func(w http.ResponseWriter, r *http.Request) {
