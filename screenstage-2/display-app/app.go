@@ -8,21 +8,27 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
 
 type DisplayState struct {
-	Title     string `json:"title"`
-	Tagline   string `json:"tagline"`
-	Actors    string `json:"actors"`
-	Studio    string `json:"studio"`
-	Rating    string `json:"rating"`
-	Progress  int    `json:"progress"`
-	TimeText  string `json:"timeText"`
-	Poster    string `json:"poster"`
-	Rotation  string `json:"rotation"`
-	HasItem   bool   `json:"hasItem"`
+	Title      string `json:"title"`
+	Tagline    string `json:"tagline"`
+	Actors     string `json:"actors"`
+	Studio     string `json:"studio"`
+	Rating     string `json:"rating"`
+	Progress   int    `json:"progress"`
+	TimeText   string `json:"timeText"`
+	Poster     string `json:"poster"`
+	Rotation   string `json:"rotation"`
+	HasItem    bool   `json:"hasItem"`
+	UserName   string `json:"userName"`
+	DeviceName string `json:"deviceName"`
+	Identity   string `json:"identity"`
+	StartedAt  int64  `json:"startedAt"`
+	DurationMs int64  `json:"durationMs"`
 }
 
 type App struct {
@@ -30,21 +36,15 @@ type App struct {
 	rotation  string
 	screen    string
 	library   string
+	identity  string
 }
 
-func NewApp(configDir, screen, rotation, library string) *App {
-	return &App{configDir: configDir, screen: screen, rotation: rotation, library: library}
-}
-
-func (a *App) Close() {
-	// persist a closed flag so the plugin does not relaunch this display automatically
-	flagPath := filepath.Join(a.configDir, "display-closed-"+a.screen)
-	os.WriteFile(flagPath, []byte("closed"), 0644)
-	os.Exit(0)
+func NewApp(configDir, screen, rotation, library, identity string) *App {
+	return &App{configDir: configDir, screen: screen, rotation: rotation, library: library, identity: identity}
 }
 
 func (a *App) GetState() DisplayState {
-	state := DisplayState{Rotation: a.rotation, Title: "Configure ScreenStage 2"}
+	state := DisplayState{Rotation: a.rotation, Title: "Configure ScreenStage 2", Identity: a.identity}
 	dbPath := filepath.Join(a.configDir, "metadata.db")
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -52,12 +52,12 @@ func (a *App) GetState() DisplayState {
 	}
 	defer db.Close()
 
-	// find current item (session first, then assignment)
 	var id, libType, title, tagline, actorsJSON, studio, rating string
-	var pos, runtime int64
-	row := db.QueryRow(`SELECT i.id, i.library_type, i.title, i.tagline, i.actors_json, i.studio, i.official_rating, COALESCE(s.position_ticks,0), COALESCE(s.runtime_ticks,i.runtime_ticks) FROM movies i LEFT JOIN sessions s ON s.item_id=i.id AND s.is_paused=0 ORDER BY s.last_updated DESC, i.title LIMIT 1`)
-	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &pos, &runtime); err != nil {
-		// fallback by provided library type
+	var startedAt, durationMs int64
+	var userName, deviceName string
+	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
+	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName); err != nil {
+		// fallback: first movie of the requested library type
 		assign := a.library
 		if assign == "" {
 			assign = "movies"
@@ -67,8 +67,10 @@ func (a *App) GetState() DisplayState {
 		if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt); err != nil {
 			return state
 		}
-		runtime = rt
-		pos = 0
+		startedAt = time.Now().UnixMilli()
+		durationMs = rt / 10000
+		userName = ""
+		deviceName = ""
 	}
 
 	state.HasItem = true
@@ -76,20 +78,34 @@ func (a *App) GetState() DisplayState {
 	state.Tagline = tagline
 	state.Studio = studio
 	state.Rating = rating
+	state.UserName = userName
+	state.DeviceName = deviceName
+	state.StartedAt = startedAt
+	state.DurationMs = durationMs
 	actors := []string{}
 	if actorsJSON != "" {
 		json.Unmarshal([]byte(actorsJSON), &actors)
 	}
 	state.Actors = strings.Join(actors, ", ")
-	if runtime > 0 {
-		state.Progress = int(pos * 100 / runtime)
+
+	// compute progress locally
+	now := time.Now().UnixMilli()
+	if durationMs > 0 {
+		elapsed := now - startedAt
+		if elapsed < 0 {
+			elapsed = 0
+		}
+		state.Progress = int(elapsed * 100 / durationMs)
 		if state.Progress > 100 {
 			state.Progress = 100
 		}
 	}
-	state.TimeText = fmt.Sprintf("%s / %s", formatTicks(pos), formatTicks(runtime))
+	elapsed := time.Now().UnixMilli() - startedAt
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	state.TimeText = fmt.Sprintf("%s / %s", formatTicks(elapsed), formatTicks(durationMs))
 
-	// poster
 	posterPath := filepath.Join(a.configDir, "posters", libType, id+".jpg")
 	if data, err := os.ReadFile(posterPath); err == nil {
 		state.Poster = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
@@ -97,14 +113,17 @@ func (a *App) GetState() DisplayState {
 	return state
 }
 
-func formatTicks(t int64) string {
-	d := t / 10000 // ms
-	h := d / 3600000
-	d -= h * 3600000
-	m := d / 60000
-	d -= m * 60000
-	s := d / 1000
+func formatTicks(ms int64) string {
+	if ms < 0 {
+		ms = 0
+	}
+	totalSec := ms / 1000
+	h := totalSec / 3600
+	m := (totalSec % 3600) / 60
+	s := totalSec % 60
 	return fmt.Sprintf("%02d:%02d:%02d", h, m, s)
 }
 
-func (a *App) Greet(name string) string { return "Hello " + name }
+func (a *App) Close() {
+	os.Exit(0)
+}

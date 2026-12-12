@@ -22,6 +22,7 @@ var (
 	screen    string
 	rotation  string
 	library   string
+	identity  string
 	x         int
 	y         int
 	width     int
@@ -33,13 +34,14 @@ func main() {
 	flag.StringVar(&screen, "screen", "default", "screen name")
 	flag.StringVar(&rotation, "rotation", "normal", "rotation")
 	flag.StringVar(&library, "library", "movies", "library type")
+	flag.StringVar(&identity, "identity", "none", "identity mode")
 	flag.IntVar(&x, "x", 0, "x")
 	flag.IntVar(&y, "y", 0, "y")
 	flag.IntVar(&width, "width", 1920, "width")
 	flag.IntVar(&height, "height", 1080, "height")
 	flag.Parse()
 
-	app := NewApp(configDir, screen, rotation, library)
+	app := NewApp(configDir, screen, rotation, library, identity)
 
 	err := wails.Run(&options.App{
 		Title:       "ScreenStage 2",
