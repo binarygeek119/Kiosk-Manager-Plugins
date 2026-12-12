@@ -1,0 +1,20 @@
+{
+  "name": "example-system-info",
+  "version": "1.0.0",
+  "description": "Example plugin showing plugin-owned UI, API, and SQLite storage.",
+  "author": "Kiosk Manager",
+  "permissions": ["database", "system"],
+  "dependencies": { "better-sqlite3": "^11.0.0" },
+  "entry": "index.js",
+  "ui": {
+    "title": "System Info Example",
+    "route": "/plugins/example-system-info",
+    "entry": "ui/index.html"
+  },
+  "api": {
+    "basePath": "/api/plugins/example-system-info"
+  },
+  "database": {
+    "file": "data.db"
+  }
+}
