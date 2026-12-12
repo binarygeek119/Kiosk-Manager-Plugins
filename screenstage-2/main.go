@@ -667,9 +667,13 @@ func spawnDisplays() {
 				cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
 			}
 		}
-		cmd.Stdout = nil
-		cmd.Stderr = nil
-		cmd.Start()
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Start(); err != nil {
+			log.Println("spawn display failed:", err)
+		} else {
+			log.Println("spawned display for", screen)
+		}
 	}
 }
 
