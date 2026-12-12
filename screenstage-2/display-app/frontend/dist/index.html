@@ -66,8 +66,15 @@ async function refresh() {
     console.error(e);
   }
 }
-setInterval(refresh, 1000);
-refresh();
+function startRefresh() {
+  if (!window.go || !window.go.main || !window.go.main.App) {
+    setTimeout(startRefresh, 100);
+    return;
+  }
+  setInterval(refresh, 1000);
+  refresh();
+}
+startRefresh();
 document.addEventListener('keydown', function(e) {
   if (e.key === 'c' || e.key === 'C') {
     if (window.go && window.go.main && window.go.main.App) {
