@@ -125,11 +125,12 @@ CREATE TABLE IF NOT EXISTS kodi (key TEXT PRIMARY KEY, value TEXT NOT NULL);`
 		})
 	}
 	// ensure every response carries the kiosk token expected by the manager
+	origHandler := handler
 	handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if token != "" {
 			w.Header().Set("kiosk-token", token)
 		}
-		handler.ServeHTTP(w, r)
+		origHandler.ServeHTTP(w, r)
 	})
 	httpServer := &http.Server{Addr: fmt.Sprintf(":%d", port), Handler: handler}
 	go func() {
