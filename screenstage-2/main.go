@@ -576,7 +576,7 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 				}
 			}
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]any{"success": true, "settings": config()})
+			json.NewEncoder(w).Encode(map[string]any{"success": true, "message": "Settings saved", "settings": config()})
 			return
 		}
 		http.NotFound(w, r)
@@ -612,6 +612,11 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 	apiMux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(status())
+	})
+	apiMux.HandleFunc("/api/spawn-displays", func(w http.ResponseWriter, r *http.Request) {
+		go spawnDisplays()
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]bool{"started": true})
 	})
 	apiMux.HandleFunc("/api/test", func(w http.ResponseWriter, r *http.Request) {
 		c := config()
