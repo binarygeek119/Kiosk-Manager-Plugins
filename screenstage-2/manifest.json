@@ -43,7 +43,7 @@
     {"key":"threeDLibrary","type":"string","label":"3D movie library"}
   ],
   "req_km": "1.5.8",
-  "commands": {
+  "cmds": {
     "entry": "screenstage-2"
   }
 }
