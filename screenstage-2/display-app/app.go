@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -32,11 +33,14 @@ type DisplayState struct {
 }
 
 type App struct {
-	configDir string
-	rotation  string
-	screen    string
-	library   string
-	identity  string
+	configDir    string
+	rotation     string
+	screen       string
+	library      string
+	identity     string
+	idleMovieID  string
+	idleLast     time.Time
+	mu           sync.Mutex
 }
 
 func NewApp(configDir, screen, rotation, library, identity string) *App {
@@ -57,22 +61,43 @@ func (a *App) GetState() DisplayState {
 	var userName, deviceName string
 	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
 	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName); err != nil {
-		// fallback: pick a movie from the requested library type
-		assign := a.library
-		if assign == "" {
-			assign = "movies"
+		// nothing playing: rotate a random cached movie every 60s
+		a.mu.Lock()
+		if a.idleMovieID == "" || time.Since(a.idleLast) >= 60*time.Second {
+			assign := a.library
+			if assign == "" {
+				assign = "movies"
+			}
+			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
+			var rt int64
+			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt); err != nil {
+				a.mu.Unlock()
+				return state
+			}
+			a.idleMovieID = id
+			a.idleLast = time.Now()
+			startedAt = 0
+			durationMs = 0
+		} else {
+			// reload the same movie
+			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks FROM movies WHERE id=?`, a.idleMovieID)
+			var rt int64
+			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt); err != nil {
+				a.idleMovieID = ""
+				a.mu.Unlock()
+				return state
+			}
+			startedAt = 0
+			durationMs = 0
 		}
-		row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks FROM movies WHERE library_type=? ORDER BY title LIMIT 1`, assign)
-		var rt int64
-		if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt); err != nil {
-			return state
-		}
-		startedAt = 0
-		durationMs = 0
+		a.mu.Unlock()
 		userName = ""
 		deviceName = ""
 	}
 
+	a.mu.Lock()
+	a.idleMovieID = ""
+	a.mu.Unlock()
 	state.HasItem = true
 	state.Title = title
 	state.Tagline = tagline
