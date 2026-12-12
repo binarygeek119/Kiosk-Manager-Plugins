@@ -136,7 +136,7 @@ func (p *screenstagePlugin) API(op string, req sdk.Request) (any, error) {
 
 func config() Config {
 	c := Config{SyncInterval: 21600, Assignments: map[string]string{}}
-	c.JellyfinURL = getSetting("jellyfinUrl", "")
+	c.JellyfinURL = normalizeJellyfinURL(getSetting("jellyfinUrl", ""))
 	c.APIKey = getSetting("apiKey", "")
 	c.UserID = getSetting("userId", "")
 	// movieLibrary / threeDLibrary may be stored as a single string or a JSON array
@@ -179,7 +179,25 @@ func getSetting(key, fallback string) string {
 	return v
 }
 
+func normalizeJellyfinURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !strings.Contains(raw, "://") {
+		if strings.HasPrefix(raw, "localhost") || strings.HasPrefix(raw, "127.") || strings.Contains(raw, ":") {
+			raw = "http://" + raw
+		} else {
+			raw = "https://" + raw
+		}
+	}
+	return strings.TrimRight(raw, "/")
+}
+
 func setSetting(key, value string) {
+	if key == "jellyfinUrl" {
+		value = normalizeJellyfinURL(value)
+	}
 	db.Exec("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", key, value)
 }
 
@@ -566,7 +584,7 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 			json.NewDecoder(r.Body).Decode(&body)
 		}
 		if v, ok := body["jellyfinUrl"].(string); ok && v != "" {
-			c.JellyfinURL = v
+			c.JellyfinURL = normalizeJellyfinURL(v)
 		}
 		if v, ok := body["apiKey"].(string); ok {
 			c.APIKey = v
@@ -598,7 +616,7 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 			json.NewDecoder(r.Body).Decode(&body)
 		}
 		if v, ok := body["jellyfinUrl"].(string); ok && v != "" {
-			c.JellyfinURL = v
+			c.JellyfinURL = normalizeJellyfinURL(v)
 		}
 		if v, ok := body["apiKey"].(string); ok {
 			c.APIKey = v
