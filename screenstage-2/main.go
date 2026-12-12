@@ -730,7 +730,7 @@ func spawnDisplay(screen string, c Config) {
 		auth := findXAuthority()
 		var cmd *exec.Cmd
 		cmd = exec.Command(displayBin, args...)
-		cmd.Env = append(os.Environ(), "DISPLAY="+display)
+		cmd.Env = append(os.Environ(), "DISPLAY="+display, "HOME=/tmp", "XDG_CACHE_HOME=/tmp", "XDG_CONFIG_HOME=/tmp")
 		if auth != "" {
 			cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
 		}
