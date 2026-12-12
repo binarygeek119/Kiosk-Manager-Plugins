@@ -610,11 +610,23 @@ func findXAuthority() string {
 			}
 		}
 	}
-	if candidates, _ := filepath.Glob("/run/user/*/xauth_*"); len(candidates) > 0 {
-		return candidates[0]
+	patterns := []string{
+		"/run/user/*/gdm/Xauthority",
+		"/run/user/*/.Xauthority",
+		"/run/user/*/*auth*",
+		"/run/user/*/xauth_*",
+		"/var/run/lightdm/root/:0",
+		"/home/*/.Xauthority",
+		"/root/.Xauthority",
 	}
-	if candidates, _ := filepath.Glob("/home/*/.Xauthority"); len(candidates) > 0 {
-		return candidates[0]
+	for _, pat := range patterns {
+		if candidates, _ := filepath.Glob(pat); len(candidates) > 0 {
+			for _, c := range candidates {
+				if _, err := os.Stat(c); err == nil {
+					return c
+				}
+			}
+		}
 	}
 	return ""
 }
@@ -717,35 +729,15 @@ func spawnDisplay(screen string, c Config) {
 		display := getEnv("DISPLAY", ":0")
 		auth := findXAuthority()
 		var cmd *exec.Cmd
-		if os.Geteuid() == 0 {
-			user := desktopUser()
-			// run the display app as the desktop user so WebKitGTK can access X11
-			runArgs := append([]string{"-u", user, "--", displayBin}, args...)
-			cmd = exec.Command("runuser", runArgs...)
-			cmd.Env = append(os.Environ(), "DISPLAY="+display)
-			if auth != "" {
-				cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
-			}
-			rd := getEnv("XDG_RUNTIME_DIR", "")
-			if rd == "" {
-				// try to find the user's runtime dir
-				out, _ := exec.Command("sh", "-c", "id -u "+user).Output()
-				if uid := strings.TrimSpace(string(out)); uid != "" {
-					candidate := "/run/user/" + uid
-					if _, err := os.Stat(candidate); err == nil {
-						rd = candidate
-					}
-				}
-			}
-			if rd != "" {
-				cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+rd)
-			}
-		} else {
-			cmd = exec.Command(displayBin, args...)
-			cmd.Env = append(os.Environ(), "DISPLAY="+display)
-			if auth != "" {
-				cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
-			}
+		cmd = exec.Command(displayBin, args...)
+		cmd.Env = append(os.Environ(), "DISPLAY="+display)
+		if auth != "" {
+			cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
+		}
+		if rd := getEnv("XDG_RUNTIME_DIR", ""); rd != "" {
+			cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+rd)
+		} else if candidates, _ := filepath.Glob("/run/user/*"); len(candidates) > 0 {
+			cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+candidates[0])
 		}
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
