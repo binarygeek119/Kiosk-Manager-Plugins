@@ -623,6 +623,7 @@ func displayGeometry(screen string) (int, int, int, int) {
 
 func spawnDisplays() {
 	c := config()
+	log.Printf("spawnDisplays: assignments=%v", c.Assignments)
 	for screen := range c.Assignments {
 		x, y, w, h := displayGeometry(screen)
 		displayBin := filepath.Join(".", "screenstage-display")
