@@ -26,7 +26,14 @@ func ConfigDirectory() string {
 		os.MkdirAll(value, 0750)
 		return value
 	}
-	return filepath.Join("config")
+	if base := os.Getenv("KIOSK_PLUGIN_DIR"); base != "" {
+		value := filepath.Join(base, "config")
+		os.MkdirAll(value, 0750)
+		return value
+	}
+	value := "/var/lib/kiosk-manager/plugins/config"
+	os.MkdirAll(value, 0750)
+	return value
 }
 
 type Request struct {
