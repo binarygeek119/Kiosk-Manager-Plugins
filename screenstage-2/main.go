@@ -613,9 +613,16 @@ func spawnDisplays() {
 		if _, err := os.Stat(displayBin); err != nil {
 			displayBin = "screenstage-display"
 		}
+		libType := "movies"
+		if c.Assignments != nil {
+			if v, ok := c.Assignments[screen]; ok && v != "" {
+				libType = v
+			}
+		}
 		args := []string{
 			"--config-dir=" + dataDir,
 			"--screen=" + screen,
+			"--library=" + libType,
 			"--x=" + strconv.Itoa(x),
 			"--y=" + strconv.Itoa(y),
 			"--width=" + strconv.Itoa(w),
