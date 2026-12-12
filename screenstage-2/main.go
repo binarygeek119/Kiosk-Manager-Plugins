@@ -435,7 +435,7 @@ func libraries() map[string]any {
 	json.Unmarshal(b, &data)
 	libs := []map[string]string{}
 	for _, x := range data.Items {
-		if ct, _ := x["CollectionType"].(string); ct == "movies" {
+		if ct, _ := x["CollectionType"].(string); strings.EqualFold(ct, "movies") {
 			id, _ := x["Id"].(string)
 			name, _ := x["Name"].(string)
 			libs = append(libs, map[string]string{"id": id, "name": name})
