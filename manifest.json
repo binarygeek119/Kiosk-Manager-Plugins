@@ -4,10 +4,10 @@
   "plugins": [
     {
       "name": "example-system-info",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "",
       "author": "",
-      "downloadUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins/releases/download/example-system-info-v1.0.1/plugin.tar.gz",
+      "downloadUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins/releases/download/example-system-info-v1.0.2/plugin.tar.gz",
       "repositoryUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins"
     },
     {
