@@ -1,25 +1,31 @@
 {
   "name": "example-system-info",
-  "version": "1.0.1",
-  "description": "Example plugin showing plugin-owned UI, API, and SQLite storage.",
+  "version": "2.0.0",
   "author": "Kiosk Manager",
-  "permissions": [
-    "database",
-    "system"
-  ],
-  "dependencies": {
-    "better-sqlite3": "^11.0.0"
-  },
-  "entry": "example-system-info",
+  "description": "Example Kiosk Manager v2 plugin with introspectable API and persistent settings.",
+  "homepage": "https://github.com/binarygeek119/Kiosk-Manager-Plugins",
+  "license": "MIT",
+  "port": 9891,
   "ui": {
-    "title": "System Info Example",
-    "route": "/plugins/example-system-info",
-    "entry": "ui/index.html"
+    "page": "ui/index.html",
+    "sidebar": true
   },
   "api": {
-    "basePath": "/api/plugins/example-system-info"
+    "routes": [
+      {
+        "op": "info",
+        "method": "GET",
+        "desc": "Return host information",
+        "result": {"type": "object"}
+      }
+    ]
   },
-  "database": {
-    "file": "data.db"
-  }
+  "events": [
+    {"name": "info.updated", "desc": "Host information changed", "payload": {"type": "object"}}
+  ],
+  "settings": [
+    {"key": "refresh_seconds", "type": "int", "label": "Refresh seconds", "default": 60, "required": true}
+  ],
+  "caps": ["sys.file"],
+  "req_km": "1.5.8"
 }
