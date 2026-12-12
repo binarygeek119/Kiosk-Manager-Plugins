@@ -129,7 +129,7 @@ func (p *screenstagePlugin) API(op string, req sdk.Request) (any, error) {
 		}
 		return config(), nil
 	case "libraries":
-		return libraries(), nil
+		return librariesWith(config()), nil
 	case "status":
 		return status(), nil
 	default:
@@ -199,13 +199,18 @@ func jfHeaders() http.Header {
 }
 
 func httpGet(path string) ([]byte, error) {
-	c := config()
+	return httpGetWith(config(), path)
+}
+
+func httpGetWith(c Config, path string) ([]byte, error) {
 	if c.JellyfinURL == "" || c.APIKey == "" || c.UserID == "" {
 		return nil, fmt.Errorf("configure Jellyfin first")
 	}
-	u := jfBase() + path
+	base := strings.TrimRight(c.JellyfinURL, "/")
+	u := base + path
 	req, _ := http.NewRequest("GET", u, nil)
-	req.Header = jfHeaders()
+	req.Header = http.Header{}
+	req.Header.Set("X-Emby-Authorization", fmt.Sprintf("MediaBrowser Client=ScreenStage 2, Device=Kiosk Manager, DeviceId=screenstage-2, Version=1.0.0, Token=%s", c.APIKey))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -420,12 +425,11 @@ func displayItem(screen string) map[string]any {
 	return items[idx]
 }
 
-func libraries() map[string]any {
-	c := config()
+func librariesWith(c Config) map[string]any {
 	if c.JellyfinURL == "" || c.APIKey == "" || c.UserID == "" {
 		return map[string]any{"libraries": []any{}}
 	}
-	b, err := httpGet(fmt.Sprintf("/Users/%s/Views", c.UserID))
+	b, err := httpGetWith(c, fmt.Sprintf("/Users/%s/Views", c.UserID))
 	if err != nil {
 		return map[string]any{"libraries": []any{}, "error": err.Error()}
 	}
@@ -559,8 +563,22 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 		http.NotFound(w, r)
 	})
 	apiMux.HandleFunc("/api/libraries", func(w http.ResponseWriter, r *http.Request) {
+		c := config()
+		var body map[string]any
+		if r.Body != nil {
+			json.NewDecoder(r.Body).Decode(&body)
+		}
+		if v, ok := body["jellyfinUrl"].(string); ok && v != "" {
+			c.JellyfinURL = v
+		}
+		if v, ok := body["apiKey"].(string); ok {
+			c.APIKey = v
+		}
+		if v, ok := body["userId"].(string); ok && v != "" {
+			c.UserID = v
+		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(libraries())
+		json.NewEncoder(w).Encode(librariesWith(c))
 	})
 	apiMux.HandleFunc("/api/sync", func(w http.ResponseWriter, r *http.Request) {
 		go func() {
