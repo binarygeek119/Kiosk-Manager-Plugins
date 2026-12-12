@@ -27,12 +27,13 @@ const (
 )
 
 var (
-	port       int
-	metadataDB *sql.DB
-	dataDir    string
-	httpClient = &http.Client{Timeout: 20 * time.Second}
-	token      string
-	server     *sdk.Server
+	port        int
+	metadataDB  *sql.DB
+	settingsDB  *sql.DB
+	dataDir     string
+	httpClient  = &http.Client{Timeout: 20 * time.Second}
+	token       string
+	server      *sdk.Server
 )
 
 type Config struct {
@@ -76,11 +77,24 @@ func main() {
 		log.Fatal(err)
 	}
 	defer metadataDB.Close()
-	schema := `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, last_synced INTEGER NOT NULL);
+	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);`
 	if _, err := metadataDB.Exec(schema); err != nil {
+		log.Fatal(err)
+	}
+
+	// settings database (ScreenStage.db) with per-service tables
+	settingsDB, err = sql.Open("sqlite", filepath.Join(dataDir, "ScreenStage.db"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	// do not close; global
+	settingsSchema := `CREATE TABLE IF NOT EXISTS jellyfin (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS plex (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS emby (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS kodi (key TEXT PRIMARY KEY, value TEXT NOT NULL);`
+	if _, err := settingsDB.Exec(settingsSchema); err != nil {
 		log.Fatal(err)
 	}
 
@@ -202,10 +216,12 @@ func config() Config {
 }
 
 func getSetting(key, fallback string) string {
-	if v, ok := sdk.Open().Get(key); ok {
-		return v
+	var v string
+	err := settingsDB.QueryRow("SELECT value FROM jellyfin WHERE key=?", key).Scan(&v)
+	if err != nil {
+		return fallback
 	}
-	return fallback
+	return v
 }
 
 func normalizeJellyfinURL(raw string) string {
@@ -227,7 +243,7 @@ func setSetting(key, value string) {
 	if key == "jellyfinUrl" {
 		value = normalizeJellyfinURL(value)
 	}
-	sdk.Open().Set(key, value)
+	settingsDB.Exec("INSERT OR REPLACE INTO jellyfin(key,value) VALUES(?,?)", key, value)
 }
 
 func jfBase() string {

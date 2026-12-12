@@ -1,6 +1,6 @@
 {
   "name": "screenstage-2",
-  "version": "1.0.24",
+  "version": "1.0.25",
   "port": 9890,
   "ui": {
     "page": "public/settings.html"
@@ -38,48 +38,6 @@
       }
     ]
   },
-  "settings": [
-    {
-      "key": "jellyfinUrl",
-      "type": "string",
-      "label": "Jellyfin URL",
-      "required": true
-    },
-    {
-      "key": "apiKey",
-      "type": "string",
-      "label": "API Key",
-      "required": true
-    },
-    {
-      "key": "userId",
-      "type": "string",
-      "label": "User ID",
-      "required": true
-    },
-    {
-      "key": "movieLibrary",
-      "type": "multiselect",
-      "label": "Movie Libraries"
-    },
-    {
-      "key": "threeDLibrary",
-      "type": "multiselect",
-      "label": "3D Movie Libraries"
-    },
-    {
-      "key": "syncInterval",
-      "type": "int",
-      "label": "Sync Interval (seconds)",
-      "default": 21600
-    },
-    {
-      "key": "assignments",
-      "type": "string",
-      "label": "Assignments (JSON)",
-      "default": "{}"
-    }
-  ],
   "caps": [
     "net.out"
   ],
