@@ -225,8 +225,9 @@ func httpGetWith(c Config, path string) ([]byte, error) {
 	u := base + path
 	req, _ := http.NewRequest("GET", u, nil)
 	req.Header = http.Header{}
-	req.Header.Set("X-Emby-Authorization", fmt.Sprintf("MediaBrowser Client=ScreenStage 2, Device=Kiosk Manager, DeviceId=screenstage-2, Version=1.0.0, Token=%s", c.APIKey))
-	req.Header.Set("X-Emby-Token", c.APIKey)
+	authHeader := fmt.Sprintf("MediaBrowser Client=ScreenStage 2, Device=Kiosk Manager, DeviceId=screenstage-2, Version=1.0.0, Token=%s", c.APIKey)
+	req.Header.Set("X-Emby-Authorization", authHeader)
+	req.Header.Set("Authorization", authHeader)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -474,8 +475,9 @@ func testJellyfin(c Config) error {
 		return err
 	}
 	req.Header = http.Header{}
-	req.Header.Set("X-Emby-Authorization", fmt.Sprintf("MediaBrowser Client=ScreenStage 2, Device=Kiosk Manager, DeviceId=screenstage-2, Version=1.0.0, Token=%s", c.APIKey))
-	req.Header.Set("X-Emby-Token", c.APIKey)
+	authHeader := fmt.Sprintf("MediaBrowser Client=ScreenStage 2, Device=Kiosk Manager, DeviceId=screenstage-2, Version=1.0.0, Token=%s", c.APIKey)
+	req.Header.Set("X-Emby-Authorization", authHeader)
+	req.Header.Set("Authorization", authHeader)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
