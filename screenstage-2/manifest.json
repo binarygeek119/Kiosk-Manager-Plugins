@@ -1,6 +1,6 @@
 {
   "name": "screenstage-2",
-  "version": "1.0.47",
+  "version": "1.0.48",
   "port": 9890,
   "ui": {
     "page": "public/settings.html",

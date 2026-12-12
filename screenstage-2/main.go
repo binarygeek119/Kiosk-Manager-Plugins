@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -34,6 +35,10 @@ var (
 	httpClient  = &http.Client{Timeout: 20 * time.Second}
 	token       string
 	server      *sdk.Server
+	syncMu      sync.Mutex
+	syncRunning bool
+	syncPercent int
+	syncMessage string
 )
 
 type Config struct {
@@ -303,8 +308,8 @@ func syncData() error {
 	posters := 0
 	c := config()
 	libraries := []struct {
-		id   string
-		typ  string
+		id  string
+		typ string
 	}{}
 	for _, id := range c.MovieLibraries {
 		libraries = append(libraries, struct {
@@ -318,11 +323,31 @@ func syncData() error {
 			typ string
 		}{id, "3d-movies"})
 	}
+
+	syncMu.Lock()
+	syncRunning = true
+	syncPercent = 0
+	syncMessage = "Starting sync..."
+	syncMu.Unlock()
+
+	type pendingItem struct {
+		lib  struct {
+			id  string
+			typ string
+		}
+		item map[string]any
+	}
+	var pending []pendingItem
 	var lastErr error
+
+	// First pass: fetch all items
 	for _, lib := range libraries {
 		if lib.id == "" {
 			continue
 		}
+		syncMu.Lock()
+		syncMessage = "Fetching library " + lib.id + "..."
+		syncMu.Unlock()
 		b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags&Limit=10000", c.UserID, lib.id))
 		if err != nil {
 			lastErr = err
@@ -336,71 +361,88 @@ func syncData() error {
 			continue
 		}
 		for _, item := range data.Items {
-			id, _ := item["Id"].(string)
-			posterPath := filepath.Join(dataDir, "posters", id+".jpg")
-			if _, err := os.Stat(posterPath); os.IsNotExist(err) {
-				if _, ok := item["ImageTags"].(map[string]any)["Primary"]; ok {
-					imgURL := fmt.Sprintf("%s/Items/%s/Images/Primary?api_key=%s&quality=90", jfBase(), id, c.APIKey)
-					resp, err := httpClient.Get(imgURL)
-					if err == nil {
-						os.MkdirAll(filepath.Join(dataDir, "posters"), 0755)
-						f, err := os.Create(posterPath)
-						if err == nil {
-							io.Copy(f, resp.Body)
-							f.Close()
-							posters++
-						}
-						resp.Body.Close()
-					}
-				}
-			}
-			// actors
-			actors := []string{}
-			if people, ok := item["People"].([]any); ok {
-				for _, p := range people {
-					pm, _ := p.(map[string]any)
-					if t, _ := pm["Type"].(string); t == "Actor" || t == "Actress" {
-						if name, ok := pm["Name"].(string); ok {
-							actors = append(actors, name)
-							if len(actors) >= 5 {
-								break
-							}
-						}
-					}
-				}
-			}
-			actorsJSON, _ := json.Marshal(actors)
-			tagline := ""
-			if tags, ok := item["Taglines"].([]any); ok && len(tags) > 0 {
-				tagline, _ = tags[0].(string)
-			}
-			if tagline == "" {
-				tagline, _ = item["Overview"].(string)
-			}
-			studio := ""
-			if studios, ok := item["Studios"].([]any); ok && len(studios) > 0 {
-				if sm, ok := studios[0].(map[string]any); ok {
-					studio, _ = sm["Name"].(string)
-				}
-			}
-			title, _ := item["Name"].(string)
-			if title == "" {
-				title = "Untitled"
-			}
-			year := 0
-			if y, ok := item["ProductionYear"].(float64); ok {
-				year = int(y)
-			}
-			rating, _ := item["OfficialRating"].(string)
-			runtime := int64(0)
-			if rt, ok := item["RunTimeTicks"].(float64); ok {
-				runtime = int64(rt)
-			}
-			metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-				id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, time.Now().UnixMilli())
-			count++
+			pending = append(pending, pendingItem{lib: lib, item: item})
 		}
 	}
+
+	total := len(pending)
+	if total == 0 {
+		total = 1
+	}
+
+	// Second pass: process items with progress
+	for i, pnd := range pending {
+		lib := pnd.lib
+		item := pnd.item
+		id, _ := item["Id"].(string)
+		posterPath := filepath.Join(dataDir, "posters", lib.typ, id+".jpg")
+		if _, err := os.Stat(posterPath); os.IsNotExist(err) {
+			if _, ok := item["ImageTags"].(map[string]any)["Primary"]; ok {
+				imgURL := fmt.Sprintf("%s/Items/%s/Images/Primary?api_key=%s&quality=90", strings.TrimRight(c.JellyfinURL, "/"), id, c.APIKey)
+				resp, err := httpClient.Get(imgURL)
+				if err == nil {
+					os.MkdirAll(filepath.Join(dataDir, "posters", lib.typ), 0755)
+					f, err := os.Create(posterPath)
+					if err == nil {
+						io.Copy(f, resp.Body)
+						f.Close()
+						posters++
+					}
+					resp.Body.Close()
+				}
+			}
+		}
+		// actors
+		actors := []string{}
+		if people, ok := item["People"].([]any); ok {
+			for _, p := range people {
+				pm, _ := p.(map[string]any)
+				if t, _ := pm["Type"].(string); t == "Actor" || t == "Actress" {
+					if name, ok := pm["Name"].(string); ok {
+						actors = append(actors, name)
+						if len(actors) >= 5 {
+							break
+						}
+					}
+				}
+			}
+		}
+		actorsJSON, _ := json.Marshal(actors)
+		tagline := ""
+		if tags, ok := item["Taglines"].([]any); ok && len(tags) > 0 {
+			tagline, _ = tags[0].(string)
+		}
+		if tagline == "" {
+			tagline, _ = item["Overview"].(string)
+		}
+		studio := ""
+		if studios, ok := item["Studios"].([]any); ok && len(studios) > 0 {
+			if sm, ok := studios[0].(map[string]any); ok {
+				studio, _ = sm["Name"].(string)
+			}
+		}
+		title, _ := item["Name"].(string)
+		if title == "" {
+			title = "Untitled"
+		}
+		year := 0
+		if y, ok := item["ProductionYear"].(float64); ok {
+			year = int(y)
+		}
+		rating, _ := item["OfficialRating"].(string)
+		runtime := int64(0)
+		if rt, ok := item["RunTimeTicks"].(float64); ok {
+			runtime = int64(rt)
+		}
+		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, time.Now().UnixMilli())
+		count++
+		syncMu.Lock()
+		syncPercent = (i + 1) * 100 / total
+		syncMessage = fmt.Sprintf("Synced %d/%d items", i+1, total)
+		syncMu.Unlock()
+	}
+
 	status := "completed"
 	errStr := ""
 	if lastErr != nil {
@@ -409,6 +451,15 @@ func syncData() error {
 	}
 	metadataDB.Exec("INSERT INTO sync_log(started_at,completed_at,items_synced,posters_downloaded,status,error) VALUES(?,?,?,?,?,?)",
 		started, time.Now().UnixMilli(), count, posters, status, errStr)
+	syncMu.Lock()
+	syncRunning = false
+	syncPercent = 100
+	if lastErr != nil {
+		syncMessage = "Failed: " + lastErr.Error()
+	} else {
+		syncMessage = fmt.Sprintf("Completed: %d items, %d posters", count, posters)
+	}
+	syncMu.Unlock()
 	if lastErr != nil {
 		return lastErr
 	}
@@ -613,7 +664,10 @@ func status() map[string]any {
 	}
 	var count int
 	metadataDB.QueryRow("SELECT COUNT(*) FROM movies").Scan(&count)
-	return map[string]any{"lastSync": last, "items": count}
+	syncMu.Lock()
+	prog := map[string]any{"running": syncRunning, "percent": syncPercent, "message": syncMessage}
+	syncMu.Unlock()
+	return map[string]any{"lastSync": last, "items": count, "syncProgress": prog}
 }
 
 func escapeHTML(s string) string {
