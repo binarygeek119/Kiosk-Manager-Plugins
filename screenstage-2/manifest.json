@@ -1,13 +1,29 @@
 {
   "name": "screenstage-2",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Native Jellyfin movie and 3D movie poster displays.",
   "author": "binarygeek119",
-  "permissions": ["database", "network", "ui", "system"],
+  "permissions": [
+    "database",
+    "network",
+    "ui",
+    "system"
+  ],
   "runtime": "process",
   "port": 9890,
   "entry": "screenstage-2",
-  "ui": { "title": "ScreenStage 2", "route": "/plugins/screenstage-2", "entry": "public/settings.html" },
-  "database": { "file": "metedata.db" },
-  "features": { "jellyfin": true, "emby": false, "plex": false, "kodi": false }
+  "ui": {
+    "title": "ScreenStage 2",
+    "route": "/plugins/screenstage-2",
+    "entry": "public/settings.html"
+  },
+  "database": {
+    "file": "metedata.db"
+  },
+  "features": {
+    "jellyfin": true,
+    "emby": false,
+    "plex": false,
+    "kodi": false
+  }
 }

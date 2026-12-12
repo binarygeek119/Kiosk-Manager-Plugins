@@ -1,10 +1,15 @@
 {
   "name": "example-system-info",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Example plugin showing plugin-owned UI, API, and SQLite storage.",
   "author": "Kiosk Manager",
-  "permissions": ["database", "system"],
-  "dependencies": { "better-sqlite3": "^11.0.0" },
+  "permissions": [
+    "database",
+    "system"
+  ],
+  "dependencies": {
+    "better-sqlite3": "^11.0.0"
+  },
   "entry": "example-system-info",
   "ui": {
     "title": "System Info Example",
