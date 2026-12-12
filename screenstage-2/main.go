@@ -621,6 +621,35 @@ func displayGeometry(screen string) (int, int, int, int) {
 	return 0, 0, 1920, 1080
 }
 
+func desktopUser() string {
+	if v := getEnv("KIOSK_USER", ""); v != "" {
+		return v
+	}
+	// try logged-in users
+	out, _ := exec.Command("who").Output()
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 && fields[0] != "root" {
+			return fields[0]
+		}
+	}
+	// try Xorg owner
+	out, _ = exec.Command("sh", "-c", "ps -o user= -C Xorg 2>/dev/null | head -1").Output()
+	u := strings.TrimSpace(string(out))
+	if u != "" && u != "root" {
+		return u
+	}
+	// try any home directory user
+	if entries, err := os.ReadDir("/home"); err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				return e.Name()
+			}
+		}
+	}
+	return "kiosk"
+}
+
 func spawnDisplays() {
 	c := config()
 	log.Printf("spawnDisplays: assignments=%v", c.Assignments)
@@ -650,7 +679,7 @@ func spawnDisplays() {
 		auth := findXAuthority()
 		var cmd *exec.Cmd
 		if os.Geteuid() == 0 {
-			user := getEnv("KIOSK_USER", "kiosk")
+			user := desktopUser()
 			// run the display app as the desktop user so WebKitGTK can access X11
 			runArgs := append([]string{"-u", user, "--", displayBin}, args...)
 			cmd = exec.Command("runuser", runArgs...)
@@ -658,7 +687,18 @@ func spawnDisplays() {
 			if auth != "" {
 				cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
 			}
-			if rd := getEnv("XDG_RUNTIME_DIR", ""); rd != "" {
+			rd := getEnv("XDG_RUNTIME_DIR", "")
+			if rd == "" {
+				// try to find the user's runtime dir
+				out, _ := exec.Command("sh", "-c", "id -u "+user).Output()
+				if uid := strings.TrimSpace(string(out)); uid != "" {
+					candidate := "/run/user/" + uid
+					if _, err := os.Stat(candidate); err == nil {
+						rd = candidate
+					}
+				}
+			}
+			if rd != "" {
 				cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+rd)
 			}
 		} else {
