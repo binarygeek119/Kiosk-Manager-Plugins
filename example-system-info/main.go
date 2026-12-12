@@ -1,36 +1,82 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
+
+	_ "modernc.org/sqlite"
 
 	"example-system-info/sdk"
 )
 
+var (
+	port  int
+	token string
+)
+
+func init() {
+	if v := os.Getenv("KM_PLUGIN_PORT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			port = n
+		}
+	} else if v := os.Getenv("PORT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			port = n
+		}
+	}
+	if port == 0 {
+		port = 9891
+	}
+	token = os.Getenv("KIOSK_PLUGIN_TOKEN")
+}
+
 func main() {
-	manifest := &sdk.Manifest{}
-	manifestBytes, _ := os.ReadFile(filepath.Join(os.Getenv("KIOSK_PLUGIN_ROOT"), "manifest.json"))
-	if len(manifestBytes) == 0 {
-		manifestBytes, _ = os.ReadFile("manifest.json")
+	manifestBytes, _ := os.ReadFile("manifest.json")
+	var manifest sdk.Manifest
+	json.Unmarshal(manifestBytes, &manifest)
+
+	// ensure settings/visits db
+	d := sdk.Open()
+	if d != nil {
+		d.Get("init")
 	}
-	json.Unmarshal(manifestBytes, manifest)
-	port := 9891
-	if value := os.Getenv("KM_PLUGIN_PORT"); value != "" {
-		port, _ = strconv.Atoi(value)
-	} else if value := os.Getenv("PORT"); value != "" {
-		port, _ = strconv.Atoi(value)
-	}
-	token := os.Getenv("KIOSK_PLUGIN_TOKEN")
-	database := sdk.Open()
-	server := sdk.Handshake(manifest, port, token)
-	server.Handle("info", "GET", func(_ *http.Request, _ any) (any, error) {
+
+	ctx := sdk.Context{Name: "example-system-info", DataDirectory: sdk.ConfigDirectory(), ConfigDirectory: sdk.ConfigDirectory(), Manifest: &manifest}
+	plugin := &examplePlugin{}
+	plugin.OnLoad(ctx)
+
+	server := sdk.Handshake(&manifest, port, token)
+	server.Handle("api/info", "GET", func(r *http.Request, body any) (any, error) {
 		hostname, _ := os.Hostname()
-		return map[string]any{"platform": runtime.GOOS, "hostname": hostname}, nil
+		return map[string]any{
+			"platform": runtime.GOOS,
+			"hostname": hostname,
+			"memory":   0,
+		}, nil
 	})
-	_ = database
+
+	// keep process alive
 	select {}
 }
+
+type examplePlugin struct{}
+
+func (p *examplePlugin) OnLoad(ctx sdk.Context) error {
+	d := sdk.Open()
+	if d != nil {
+		d.Set("last_seen", "now")
+	}
+	return nil
+}
+func (p *examplePlugin) OnUnload() error { return nil }
+func (p *examplePlugin) Info() sdk.Info  { return sdk.Info{Status: "running"} }
+func (p *examplePlugin) API(op string, req sdk.Request) (any, error) {
+	return map[string]any{"status": "running"}, nil
+}
+
+var _ = sql.Open
+var _ = http.Server{}

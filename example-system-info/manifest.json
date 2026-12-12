@@ -1,31 +1,24 @@
 {
   "name": "example-system-info",
-  "version": "2.0.0",
-  "author": "Kiosk Manager",
-  "description": "Example Kiosk Manager v2 plugin with introspectable API and persistent settings.",
-  "homepage": "https://github.com/binarygeek119/Kiosk-Manager-Plugins",
-  "license": "MIT",
+  "version": "1.0.1",
   "port": 9891,
   "ui": {
     "page": "ui/index.html",
-    "sidebar": true
+    "entry": "ui/index.html"
   },
+  "entry": "example-system-info",
   "api": {
+    "base": "/api",
     "routes": [
       {
-        "op": "info",
-        "method": "GET",
-        "desc": "Return host information",
-        "result": {"type": "object"}
+        "op": "api/info",
+        "method": "GET"
       }
     ]
   },
-  "events": [
-    {"name": "info.updated", "desc": "Host information changed", "payload": {"type": "object"}}
-  ],
-  "settings": [
-    {"key": "refresh_seconds", "type": "int", "label": "Refresh seconds", "default": 60, "required": true}
-  ],
-  "caps": ["sys.file"],
-  "req_km": "1.5.8"
+  "caps": [],
+  "req_km": "1.5.8",
+  "commands": {
+    "entry": "example-system-info"
+  }
 }

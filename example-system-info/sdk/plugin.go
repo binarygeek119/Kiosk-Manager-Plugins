@@ -18,7 +18,14 @@ func ConfigDirectory() string {
 		os.MkdirAll(value, 0750)
 		return value
 	}
-	return filepath.Join("config")
+	if base := os.Getenv("KIOSK_PLUGIN_DIR"); base != "" {
+		value := filepath.Join(base, "config")
+		os.MkdirAll(value, 0750)
+		return value
+	}
+	value := "/var/lib/kiosk-manager/plugins/config"
+	os.MkdirAll(value, 0750)
+	return value
 }
 
 type Manifest struct {
@@ -37,6 +44,16 @@ type Manifest struct {
 	ReqKM       string            `json:"req_km,omitempty"`
 	Commands    map[string]string `json:"cmds,omitempty"`
 	Files       map[string]string `json:"files,omitempty"`
+	Apps        []App             `json:"apps,omitempty"`
+}
+
+type App struct {
+	Name     string            `json:"name"`
+	Unit     string            `json:"unit"`
+	Screen   int               `json:"screen"`
+	Path     string            `json:"path"`
+	Env      map[string]string `json:"env,omitempty"`
+	WantedBy string            `json:"wantedby,omitempty"`
 }
 
 type UI struct {
@@ -153,6 +170,17 @@ func ValidateManifest(manifest *Manifest, currentVersion string, allowedCaps map
 		}
 		if (setting.Type == "select" || setting.Type == "multiselect") && len(setting.Options) == 0 {
 			return fmt.Errorf("setting %s requires options", setting.Key)
+		}
+	}
+	for _, app := range manifest.Apps {
+		if app.Name == "" || app.Unit == "" || app.Path == "" {
+			return fmt.Errorf("app name, unit, and path are required")
+		}
+		if filepath.IsAbs(app.Path) || strings.HasPrefix(filepath.Clean(app.Path), "..") {
+			return fmt.Errorf("app path must be relative: %s", app.Path)
+		}
+		if app.Screen < 0 {
+			return fmt.Errorf("app screen must not be negative")
 		}
 	}
 	if manifest.ReqKM != "" && currentVersion != "" && newerVersion(manifest.ReqKM, currentVersion) {
