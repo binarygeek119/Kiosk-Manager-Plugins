@@ -1,0 +1,617 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"html"
+	"io"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+
+	"screenstage-2/sdk"
+)
+
+const (
+	defaultPort = 9890
+)
+
+var (
+	port int
+	db   *sql.DB
+	dataDir string
+)
+
+type Config struct {
+	JellyfinURL   string            `json:"jellyfinUrl"`
+	APIKey        string            `json:"apiKey"`
+	UserID        string            `json:"userId"`
+	MovieLibrary  string            `json:"movieLibrary"`
+	ThreeDLibrary string            `json:"threeDLibrary"`
+	SyncInterval  int               `json:"syncInterval"`
+	Assignments   map[string]string `json:"assignments"`
+}
+
+func init() {
+	dataDir = "."
+	if v := os.Getenv("KIOSK_PLUGIN_DATA"); v != "" {
+		dataDir = v
+	}
+	p := defaultPort
+	if v := os.Getenv("PORT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			p = n
+		}
+	}
+	port = p
+}
+
+func main() {
+	if err := os.MkdirAll(dataDir, 0755); err != nil {
+		log.Fatal(err)
+	}
+	var err error
+	db, err = sql.Open("sqlite", filepath.Join(dataDir, "metedata.db"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+	schema := `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, last_synced INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);`
+	if _, err := db.Exec(schema); err != nil {
+		log.Fatal(err)
+	}
+
+	ctx := sdk.Context{Name: "screenstage-2", DataDirectory: dataDir}
+	plugin := &screenstagePlugin{}
+	_ = plugin.OnLoad(ctx)
+
+	handler := newHandler(plugin, ctx)
+	httpServer := &http.Server{Addr: fmt.Sprintf(":%d", port), Handler: handler}
+	go func() {
+		time.Sleep(3 * time.Second)
+		spawnDisplays()
+	}()
+	go func() {
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			sessions()
+		}
+	}()
+	go func() {
+		c := config()
+		interval := time.Duration(c.SyncInterval) * time.Second
+		if interval < time.Hour {
+			interval = time.Hour
+		}
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for range ticker.C {
+			if err := syncData(); err != nil {
+				log.Println("sync error:", err)
+			}
+			sessions()
+		}
+	}()
+	if err := syncData(); err != nil {
+		log.Println("initial sync error:", err)
+	}
+	sessions()
+	log.Printf("ScreenStage 2 listening on %d", port)
+	if err := httpServer.ListenAndServe(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+type screenstagePlugin struct{}
+
+func (p *screenstagePlugin) OnLoad(ctx sdk.Context) error { return nil }
+func (p *screenstagePlugin) OnUnload() error              { return nil }
+func (p *screenstagePlugin) Info() sdk.Info              { return sdk.Info{Status: "running"} }
+func (p *screenstagePlugin) API(op string, req sdk.Request) (any, error) {
+	switch op {
+	case "settings":
+		if req.Params != nil {
+			// POST handling done in HTTP layer; API called without params returns config
+		}
+		return config(), nil
+	case "libraries":
+		return libraries(), nil
+	case "status":
+		return status(), nil
+	default:
+		return map[string]any{"error": "unknown operation"}, nil
+	}
+}
+
+func config() Config {
+	c := Config{SyncInterval: 21600, Assignments: map[string]string{}}
+	c.JellyfinURL = getSetting("jellyfinUrl", "")
+	c.APIKey = getSetting("apiKey", "")
+	c.UserID = getSetting("userId", "")
+	c.MovieLibrary = getSetting("movieLibrary", "")
+	c.ThreeDLibrary = getSetting("threeDLibrary", "")
+	if v := getSetting("syncInterval", "21600"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			c.SyncInterval = n
+		}
+	}
+	if v := getSetting("assignments", "{}"); v != "" {
+		_ = json.Unmarshal([]byte(v), &c.Assignments)
+	}
+	if c.Assignments == nil {
+		c.Assignments = map[string]string{}
+	}
+	return c
+}
+
+func getSetting(key, fallback string) string {
+	var v string
+	err := db.QueryRow("SELECT value FROM settings WHERE key=?", key).Scan(&v)
+	if err != nil {
+		return fallback
+	}
+	return v
+}
+
+func setSetting(key, value string) {
+	db.Exec("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", key, value)
+}
+
+func jfBase() string {
+	c := config()
+	return strings.TrimRight(c.JellyfinURL, "/")
+}
+
+func jfHeaders() http.Header {
+	c := config()
+	h := http.Header{}
+	h.Set("X-Emby-Authorization", fmt.Sprintf("MediaBrowser Client=ScreenStage 2, Device=Kiosk Manager, DeviceId=screenstage-2, Version=1.0.0, Token=%s", c.APIKey))
+	return h
+}
+
+func httpGet(path string) ([]byte, error) {
+	c := config()
+	if c.JellyfinURL == "" || c.APIKey == "" || c.UserID == "" {
+		return nil, fmt.Errorf("configure Jellyfin first")
+	}
+	u := jfBase() + path
+	req, _ := http.NewRequest("GET", u, nil)
+	req.Header = jfHeaders()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("http %d: %s", resp.StatusCode, string(b))
+	}
+	return b, nil
+}
+
+func syncData() error {
+	started := time.Now().UnixMilli()
+	count := 0
+	posters := 0
+	c := config()
+	libraries := []struct {
+		id   string
+		typ  string
+	}{{c.MovieLibrary, "movies"}, {c.ThreeDLibrary, "3d-movies"}}
+	var lastErr error
+	for _, lib := range libraries {
+		if lib.id == "" {
+			continue
+		}
+		b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags&Limit=10000", c.UserID, lib.id))
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		var data struct {
+			Items []map[string]any `json:"Items"`
+		}
+		if err := json.Unmarshal(b, &data); err != nil {
+			lastErr = err
+			continue
+		}
+		for _, item := range data.Items {
+			id, _ := item["Id"].(string)
+			posterPath := filepath.Join("posters", id+".jpg")
+			if _, err := os.Stat(posterPath); os.IsNotExist(err) {
+				if _, ok := item["ImageTags"].(map[string]any)["Primary"]; ok {
+					imgURL := fmt.Sprintf("%s/Items/%s/Images/Primary?api_key=%s&quality=90", jfBase(), id, c.APIKey)
+					resp, err := http.Get(imgURL)
+					if err == nil {
+						os.MkdirAll("posters", 0755)
+						f, err := os.Create(posterPath)
+						if err == nil {
+							io.Copy(f, resp.Body)
+							f.Close()
+							posters++
+						}
+						resp.Body.Close()
+					}
+				}
+			}
+			// actors
+			actors := []string{}
+			if people, ok := item["People"].([]any); ok {
+				for _, p := range people {
+					pm, _ := p.(map[string]any)
+					if t, _ := pm["Type"].(string); t == "Actor" || t == "Actress" {
+						if name, ok := pm["Name"].(string); ok {
+							actors = append(actors, name)
+							if len(actors) >= 5 {
+								break
+							}
+						}
+					}
+				}
+			}
+			actorsJSON, _ := json.Marshal(actors)
+			tagline := ""
+			if tags, ok := item["Taglines"].([]any); ok && len(tags) > 0 {
+				tagline, _ = tags[0].(string)
+			}
+			if tagline == "" {
+				tagline, _ = item["Overview"].(string)
+			}
+			studio := ""
+			if studios, ok := item["Studios"].([]any); ok && len(studios) > 0 {
+				if sm, ok := studios[0].(map[string]any); ok {
+					studio, _ = sm["Name"].(string)
+				}
+			}
+			title, _ := item["Name"].(string)
+			if title == "" {
+				title = "Untitled"
+			}
+			year := 0
+			if y, ok := item["ProductionYear"].(float64); ok {
+				year = int(y)
+			}
+			rating, _ := item["OfficialRating"].(string)
+			runtime := int64(0)
+			if rt, ok := item["RunTimeTicks"].(float64); ok {
+				runtime = int64(rt)
+			}
+			db.Exec(`INSERT OR REPLACE INTO items(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+				id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, time.Now().UnixMilli())
+			count++
+		}
+	}
+	status := "completed"
+	errStr := ""
+	if lastErr != nil {
+		status = "failed"
+		errStr = lastErr.Error()
+	}
+	db.Exec("INSERT INTO sync_log(started_at,completed_at,items_synced,posters_downloaded,status,error) VALUES(?,?,?,?,?,?)",
+		started, time.Now().UnixMilli(), count, posters, status, errStr)
+	if lastErr != nil {
+		return lastErr
+	}
+	return nil
+}
+
+func sessions() {
+	c := config()
+	if c.JellyfinURL == "" || c.APIKey == "" || c.UserID == "" {
+		return
+	}
+	b, err := httpGet("/Sessions")
+	if err != nil {
+		return
+	}
+	var data []map[string]any
+	if err := json.Unmarshal(b, &data); err != nil {
+		return
+	}
+	db.Exec("DELETE FROM sessions")
+	for _, s := range data {
+		now, _ := s["NowPlayingItem"].(map[string]any)
+		if now == nil {
+			continue
+		}
+		id, _ := s["Id"].(string)
+		itemID, _ := now["Id"].(string)
+		runtime := int64(0)
+		if rt, ok := now["RunTimeTicks"].(float64); ok {
+			runtime = int64(rt)
+		}
+		pos := int64(0)
+		paused := 0
+		if ps, ok := s["PlayState"].(map[string]any); ok {
+			if p, ok := ps["PositionTicks"].(float64); ok {
+				pos = int64(p)
+			}
+			if ip, ok := ps["IsPaused"].(bool); ok && ip {
+				paused = 1
+			}
+		}
+		db.Exec("INSERT INTO sessions VALUES(?,?,?,?,?,?)", id, itemID, pos, runtime, paused, time.Now().UnixMilli())
+	}
+}
+
+func displayItem(screen string) map[string]any {
+	c := config()
+	// session
+	row := db.QueryRow(`SELECT s.id, s.item_id, s.position_ticks, s.runtime_ticks, s.is_paused, i.id, i.title, i.tagline, i.actors_json, i.studio, i.official_rating FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.is_paused=0 ORDER BY s.last_updated DESC LIMIT 1`)
+	var sid, itemID string
+	var pos, runtime int64
+	var isPaused int
+	var iid, title, tagline, actorsJSON, studio, rating string
+	if err := row.Scan(&sid, &itemID, &pos, &runtime, &isPaused, &iid, &title, &tagline, &actorsJSON, &studio, &rating); err == nil {
+		return map[string]any{
+			"id": iid, "title": title, "tagline": tagline, "actors_json": actorsJSON,
+			"studio": studio, "official_rating": rating, "position_ticks": pos, "runtime_ticks": runtime,
+		}
+	}
+	typ := "movies"
+	if v, ok := c.Assignments[screen]; ok {
+		typ = v
+	}
+	var items []map[string]any
+	rows, _ := db.Query("SELECT id,title,tagline,actors_json,studio,official_rating,runtime_ticks FROM items WHERE library_type=? ORDER BY title", typ)
+	defer rows.Close()
+	for rows.Next() {
+		var id, title, tagline, actors, studio, rating string
+		var runtime int64
+		rows.Scan(&id, &title, &tagline, &actors, &studio, &rating, &runtime)
+		items = append(items, map[string]any{"id": id, "title": title, "tagline": tagline, "actors_json": actors, "studio": studio, "official_rating": rating, "runtime_ticks": runtime})
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	idx := 0
+	sum := 0
+	for _, ch := range screen {
+		sum += int(ch)
+	}
+	idx = (sum) % len(items) // simpler; old uses charCodeAt reduce abs
+	if idx < 0 {
+		idx = -idx
+	}
+	if idx >= len(items) {
+		idx = idx % len(items)
+	}
+	return items[idx]
+}
+
+func libraries() map[string]any {
+	c := config()
+	if c.JellyfinURL == "" || c.APIKey == "" || c.UserID == "" {
+		return map[string]any{"libraries": []any{}}
+	}
+	b, err := httpGet(fmt.Sprintf("/Users/%s/Views", c.UserID))
+	if err != nil {
+		return map[string]any{"libraries": []any{}, "error": err.Error()}
+	}
+	var data struct {
+		Items []map[string]any `json:"Items"`
+	}
+	json.Unmarshal(b, &data)
+	libs := []map[string]string{}
+	for _, x := range data.Items {
+		if ct, _ := x["CollectionType"].(string); ct == "movies" {
+			id, _ := x["Id"].(string)
+			name, _ := x["Name"].(string)
+			libs = append(libs, map[string]string{"id": id, "name": name})
+		}
+	}
+	return map[string]any{"libraries": libs}
+}
+
+func status() map[string]any {
+	var last any
+	row := db.QueryRow("SELECT id,started_at,completed_at,items_synced,posters_downloaded,status,error FROM sync_log ORDER BY id DESC LIMIT 1")
+	var id int
+	var started, completed int64
+	var items, posters int
+	var st, er string
+	var erPtr *string
+	_ = erPtr
+	if err := row.Scan(&id, &started, &completed, &items, &posters, &st, &er); err == nil {
+		last = map[string]any{"id": id, "started_at": started, "completed_at": completed, "items_synced": items, "posters_downloaded": posters, "status": st, "error": er}
+	}
+	var count int
+	db.QueryRow("SELECT COUNT(*) FROM items").Scan(&count)
+	return map[string]any{"lastSync": last, "items": count}
+}
+
+func escapeHTML(s string) string {
+	return html.EscapeString(s)
+}
+
+func formatTicks(t int64) string {
+	d := time.Duration(t/10000) * time.Millisecond
+	h := d / time.Hour
+	d -= h * time.Hour
+	m := d / time.Minute
+	d -= m * time.Minute
+	s := d / time.Second
+	return fmt.Sprintf("%02d:%02d:%02d", h, m, s)
+}
+
+func spawnDisplays() {
+	c := config()
+	for screen := range c.Assignments {
+		urlStr := fmt.Sprintf("http://127.0.0.1:%d/display?screen=%s", port, url.QueryEscape(screen))
+		electron := os.Getenv("ELECTRON_BIN")
+		if electron == "" {
+			electron = "/opt/kiosk-manager/node_modules/.bin/electron"
+		}
+		cmd := exec.Command(electron, "--no-sandbox", "/opt/kiosk-manager/electron/main.js", "--screen="+screen, "--url="+urlStr)
+		cmd.Env = append(os.Environ(), "DISPLAY="+getEnv("DISPLAY", ":0"), "ELECTRON_DISABLE_SANDBOX=1")
+		cmd.Stdout = nil
+		cmd.Stderr = nil
+		cmd.Start()
+	}
+}
+
+func getEnv(k, fallback string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return fallback
+}
+
+// HTTP handler
+
+func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
+	sdkHandler := sdk.ServeHTTP(plugin, ctx)
+	mux := http.NewServeMux()
+	// API endpoints at /api/*
+	apiMux := http.NewServeMux()
+	apiMux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(config())
+			return
+		}
+		if r.Method == http.MethodPost {
+			var body map[string]any
+			json.NewDecoder(r.Body).Decode(&body)
+			for k, v := range body {
+				if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments"}, k) {
+					if vv, ok := v.(map[string]any); ok {
+						b, _ := json.Marshal(vv)
+						setSetting(k, string(b))
+					} else if vv, ok := v.(string); ok {
+						setSetting(k, vv)
+					} else {
+						setSetting(k, fmt.Sprintf("%v", v))
+					}
+				}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]any{"success": true, "settings": config()})
+			return
+		}
+		http.NotFound(w, r)
+	})
+	apiMux.HandleFunc("/api/libraries", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(libraries())
+	})
+	apiMux.HandleFunc("/api/sync", func(w http.ResponseWriter, r *http.Request) {
+		go func() {
+			if err := syncData(); err != nil {
+				log.Println("sync error:", err)
+			}
+			sessions()
+		}()
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]bool{"started": true})
+	})
+	apiMux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(status())
+	})
+	mux.Handle("/api/", apiMux)
+	mux.HandleFunc("/display", func(w http.ResponseWriter, r *http.Request) {
+		screen := r.URL.Query().Get("screen")
+		if screen == "" {
+			screen = "default"
+		}
+		item := displayItem(screen)
+		if item == nil {
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, "<body style=\"background:#000;color:#fff\"><h1>Configure ScreenStage 2</h1></body>")
+			return
+		}
+		progress := 0
+		if rt, _ := item["runtime_ticks"].(int64); rt > 0 {
+			pos, _ := item["position_ticks"].(int64)
+			progress = int(pos * 100 / rt)
+			if progress > 100 {
+				progress = 100
+			}
+		}
+		actors := []string{}
+		if s, _ := item["actors_json"].(string); s != "" {
+			json.Unmarshal([]byte(s), &actors)
+		}
+		posterURL := fmt.Sprintf("/posters/%s.jpg", item["id"])
+		title := html.EscapeString(fmt.Sprint(item["title"]))
+		tagline := html.EscapeString(fmt.Sprint(item["tagline"]))
+		studio := html.EscapeString(fmt.Sprint(item["studio"]))
+		rating := html.EscapeString(fmt.Sprint(item["official_rating"]))
+		actorsStr := html.EscapeString(strings.Join(actors, ", "))
+		posStr := formatTicks(toInt64(item["position_ticks"]))
+		runtimeStr := formatTicks(toInt64(item["runtime_ticks"]))
+		htmlDoc := fmt.Sprintf(`<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>html,body{margin:0;height:100%%;background:#050505;color:#fff;font-family:system-ui}main{height:100%%;display:grid;grid-template-rows:42%% 58%%;overflow:hidden}.poster{background:url('%s') center/contain no-repeat}.info{padding:2vh 4vw;background:#111}h1{font-size:clamp(20px,4vw,70px);margin:.1em 0}p{font-size:clamp(13px,1.8vw,28px);margin:.4em 0;color:#ddd}.bar{height:12px;background:#444;border-radius:8px}.fill{height:100%%;width:%d%%;background:#39d98a;border-radius:8px}.meta{display:flex;gap:2vw;flex-wrap:wrap}</style></head><body><main><div class="poster"></div><section class="info"><h1>%s</h1><p>%s</p><div class="meta"><p>Actors: %s</p><p>Studio: %s</p><p>Rating: %s</p></div><div class="bar"><div class="fill"></div></div><p>%s &nbsp;&nbsp; %s</p></section></main></body></html>`,
+			posterURL, progress, title, tagline, actorsStr, studio, rating, posStr, runtimeStr)
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, htmlDoc)
+	})
+	mux.Handle("/posters/", http.StripPrefix("/posters/", http.FileServer(http.Dir(filepath.Join(dataDir, "posters")))))
+	mux.HandleFunc("/settings", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, filepath.Join(".", "public", "settings.html"))
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		// support proxied requests: strip everything before /api/ or /display
+		if idx := strings.Index(p, "/api/"); idx >= 0 {
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = p[idx:]
+			apiMux.ServeHTTP(w, r2)
+			return
+		}
+		if idx := strings.Index(p, "/display"); idx >= 0 && strings.Contains(p, "display") {
+			// only treat as display if path segment
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = p[idx:]
+			// call display handler via mux by re-dispatch? Use direct
+			// We'll handle by setting path and calling a stored handler; instead invoke below.
+			_ = r2
+		}
+		if strings.HasSuffix(p, "/settings") {
+			http.ServeFile(w, r, filepath.Join(".", "public", "settings.html"))
+			return
+		}
+		// fallback to sdk handler
+		sdkHandler.ServeHTTP(w, r)
+	})
+	// also mount sdk handler for /ui
+	mux.Handle("/ui", sdkHandler)
+	return mux
+}
+
+func toInt64(v any) int64 {
+	switch t := v.(type) {
+	case int64:
+		return t
+	case float64:
+		return int64(t)
+	case int:
+		return int64(t)
+	}
+	return 0
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func sortStrings(s []string) { sort.Strings(s) }

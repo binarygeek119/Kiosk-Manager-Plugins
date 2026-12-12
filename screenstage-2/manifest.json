@@ -6,7 +6,7 @@
   "permissions": ["database", "network", "ui", "system"],
   "runtime": "process",
   "port": 9890,
-  "entry": "index.js",
+  "entry": "screenstage-2",
   "ui": { "title": "ScreenStage 2", "route": "/plugins/screenstage-2", "entry": "public/settings.html" },
   "database": { "file": "metedata.db" },
   "features": { "jellyfin": true, "emby": false, "plex": false, "kodi": false }

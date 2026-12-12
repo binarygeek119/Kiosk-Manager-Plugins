@@ -5,7 +5,7 @@
   "author": "Kiosk Manager",
   "permissions": ["database", "system"],
   "dependencies": { "better-sqlite3": "^11.0.0" },
-  "entry": "index.js",
+  "entry": "example-system-info",
   "ui": {
     "title": "System Info Example",
     "route": "/plugins/example-system-info",

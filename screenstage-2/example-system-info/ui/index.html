@@ -1,5 +1,0 @@
-<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>System Info Example</title><style>body{font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:2rem}main{max-width:640px;margin:auto;background:#1e293b;padding:2rem;border-radius:12px}code{color:#93c5fd}</style></head>
-<body><main><h1>System Info Example</h1><p>This page belongs to an external Kiosk Manager plugin.</p><p>Private database: <code>data.db</code></p><p>Plugin API: <code>/api/plugins/example-system-info/api/info</code></p><pre id="result">Loading...</pre><script>fetch('/api/plugins/example-system-info/api/info').then(r=>r.json()).then(data=>document.getElementById('result').textContent=JSON.stringify(data,null,2)).catch(error=>document.getElementById('result').textContent=error)</script></main></body>
-</html>

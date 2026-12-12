@@ -32,7 +32,10 @@ jobs:
           for dir in "$base"/*/; do
             [ -f "$dir/manifest.json" ] || continue
             name=$(python3 -c "import json; print(json.load(open('${dir}manifest.json'))['name'])")
-            echo "Packaging $name from $dir"
+            echo "Building $name from $dir"
+            if [ -f "$dir/go.mod" ]; then
+              (cd "$dir" && go build -o "$name" .)
+            fi
             rm -rf "release-${name}"
             mkdir -p "release-${name}"
             tar -czf "release-${name}/plugin.tar.gz" -C "$dir" .
