@@ -28,7 +28,7 @@ const (
 
 var (
 	port       int
-	db         *sql.DB
+	metadataDB *sql.DB
 	dataDir    string
 	httpClient = &http.Client{Timeout: 20 * time.Second}
 	token      string
@@ -71,16 +71,16 @@ func main() {
 		log.Fatal(err)
 	}
 	var err error
-	db, err = sql.Open("sqlite", filepath.Join(dataDir, "ScreenStage.db"))
+	metadataDB, err = sql.Open("sqlite", filepath.Join(dataDir, "metadata.db"))
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer db.Close()
+	defer metadataDB.Close()
 	schema := `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, last_synced INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);`
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := metadataDB.Exec(schema); err != nil {
 		log.Fatal(err)
 	}
 
@@ -368,7 +368,7 @@ func syncData() error {
 			if rt, ok := item["RunTimeTicks"].(float64); ok {
 				runtime = int64(rt)
 			}
-			db.Exec(`INSERT OR REPLACE INTO items(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+			metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
 				id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, time.Now().UnixMilli())
 			count++
 		}
@@ -379,7 +379,7 @@ func syncData() error {
 		status = "failed"
 		errStr = lastErr.Error()
 	}
-	db.Exec("INSERT INTO sync_log(started_at,completed_at,items_synced,posters_downloaded,status,error) VALUES(?,?,?,?,?,?)",
+	metadataDB.Exec("INSERT INTO sync_log(started_at,completed_at,items_synced,posters_downloaded,status,error) VALUES(?,?,?,?,?,?)",
 		started, time.Now().UnixMilli(), count, posters, status, errStr)
 	if lastErr != nil {
 		return lastErr
@@ -400,7 +400,7 @@ func sessions() {
 	if err := json.Unmarshal(b, &data); err != nil {
 		return
 	}
-	db.Exec("DELETE FROM sessions")
+	metadataDB.Exec("DELETE FROM sessions")
 	for _, s := range data {
 		now, _ := s["NowPlayingItem"].(map[string]any)
 		if now == nil {
@@ -422,14 +422,14 @@ func sessions() {
 				paused = 1
 			}
 		}
-		db.Exec("INSERT INTO sessions VALUES(?,?,?,?,?,?)", id, itemID, pos, runtime, paused, time.Now().UnixMilli())
+		metadataDB.Exec("INSERT INTO sessions VALUES(?,?,?,?,?,?)", id, itemID, pos, runtime, paused, time.Now().UnixMilli())
 	}
 }
 
 func displayItem(screen string) map[string]any {
 	c := config()
 	// session
-	row := db.QueryRow(`SELECT s.id, s.item_id, s.position_ticks, s.runtime_ticks, s.is_paused, i.id, i.library_type, i.title, i.tagline, i.actors_json, i.studio, i.official_rating FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.is_paused=0 ORDER BY s.last_updated DESC LIMIT 1`)
+	row := metadataDB.QueryRow(`SELECT s.id, s.item_id, s.position_ticks, s.runtime_ticks, s.is_paused, i.id, i.library_type, i.title, i.tagline, i.actors_json, i.studio, i.official_rating FROM sessions s JOIN movies i ON i.id=s.item_id WHERE s.is_paused=0 ORDER BY s.last_updated DESC LIMIT 1`)
 	var sid, itemID string
 	var pos, runtime int64
 	var isPaused int
@@ -445,7 +445,7 @@ func displayItem(screen string) map[string]any {
 		typ = v
 	}
 	var items []map[string]any
-	rows, _ := db.Query("SELECT id,library_type,title,tagline,actors_json,studio,official_rating,runtime_ticks FROM items WHERE library_type=? ORDER BY title", typ)
+	rows, _ := metadataDB.Query("SELECT id,library_type,title,tagline,actors_json,studio,official_rating,runtime_ticks FROM movies WHERE library_type=? ORDER BY title", typ)
 	defer rows.Close()
 	for rows.Next() {
 		var id, libType, title, tagline, actors, studio, rating string
@@ -521,7 +521,7 @@ func testJellyfin(c Config) error {
 
 func status() map[string]any {
 	var last any
-	row := db.QueryRow("SELECT id,started_at,completed_at,items_synced,posters_downloaded,status,error FROM sync_log ORDER BY id DESC LIMIT 1")
+	row := metadataDB.QueryRow("SELECT id,started_at,completed_at,items_synced,posters_downloaded,status,error FROM sync_log ORDER BY id DESC LIMIT 1")
 	var id int
 	var started, completed int64
 	var items, posters int
@@ -532,7 +532,7 @@ func status() map[string]any {
 		last = map[string]any{"id": id, "started_at": started, "completed_at": completed, "items_synced": items, "posters_downloaded": posters, "status": st, "error": er}
 	}
 	var count int
-	db.QueryRow("SELECT COUNT(*) FROM items").Scan(&count)
+	metadataDB.QueryRow("SELECT COUNT(*) FROM movies").Scan(&count)
 	return map[string]any{"lastSync": last, "items": count}
 }
 
