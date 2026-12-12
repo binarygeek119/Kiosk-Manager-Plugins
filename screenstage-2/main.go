@@ -32,7 +32,7 @@ var (
 	metadataDB  *sql.DB
 	settingsDB  *sql.DB
 	dataDir     string
-	httpClient  = &http.Client{Timeout: 20 * time.Second}
+	httpClient  = &http.Client{Timeout: 120 * time.Second}
 	token       string
 	server      *sdk.Server
 	syncMu      sync.Mutex
