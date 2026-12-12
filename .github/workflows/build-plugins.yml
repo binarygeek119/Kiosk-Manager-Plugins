@@ -1,0 +1,78 @@
+name: Build Plugins
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine plugin root
+        id: root
+        run: |
+          if [ -d plugins ]; then
+            echo "path=plugins" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=." >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build plugin packages
+        run: |
+          set -euo pipefail
+          base="${{ steps.root.outputs.path }}"
+          mkdir -p dist
+          for dir in "$base"/*/; do
+            [ -f "$dir/manifest.json" ] || continue
+            name=$(python3 -c "import json; print(json.load(open('${dir}manifest.json'))['name'])")
+            echo "Packaging $name from $dir"
+            rm -rf "release-${name}"
+            mkdir -p "release-${name}"
+            tar -czf "release-${name}/plugin.tar.gz" -C "$dir" .
+          done
+          ls -la
+
+      - name: Update repository manifest
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/update_manifest.py "${{ steps.root.outputs.path }}"
+
+      - name: Publish plugin releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          base="${{ steps.root.outputs.path }}"
+          for dir in "$base"/*/; do
+            [ -f "$dir/manifest.json" ] || continue
+            name=$(python3 -c "import json; print(json.load(open('${dir}manifest.json'))['name'])")
+            version=$(python3 -c "import json; print(json.load(open('${dir}manifest.json'))['version'])")
+            tag="${name}-v${version}"
+            asset="release-${name}/plugin.tar.gz"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "$asset" --clobber
+            else
+              gh release create "$tag" "$asset" \
+                --title "${name} ${version}" \
+                --notes "Automated build from ${GITHUB_SHA}"
+            fi
+          done
+
+      - name: Commit updated manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          if git diff --cached --quiet; then
+            echo "No manifest changes to commit."
+            exit 0
+          fi
+          git commit -m "Update repository manifest [skip ci]"
+          git push

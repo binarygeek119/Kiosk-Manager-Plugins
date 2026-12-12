@@ -3,19 +3,19 @@
   "description": "Official plugins for Kiosk Manager",
   "plugins": [
     {
-      "name": "screenstage-2",
-      "version": "1.0.0",
-      "description": "Native Jellyfin movie and 3D movie poster displays.",
-      "author": "binarygeek119",
-      "downloadUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins/releases/download/screenstage-2-v1.0.0/plugin.tar.gz",
-      "repositoryUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins"
-    },
-    {
       "name": "example-system-info",
       "version": "1.0.0",
       "description": "Example plugin showing plugin-owned UI, API, and SQLite storage.",
       "author": "Kiosk Manager",
       "downloadUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins/releases/download/example-system-info-v1.0.0/plugin.tar.gz",
+      "repositoryUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins"
+    },
+    {
+      "name": "screenstage-2",
+      "version": "1.0.0",
+      "description": "Native Jellyfin movie and 3D movie poster displays.",
+      "author": "binarygeek119",
+      "downloadUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins/releases/download/screenstage-2-v1.0.0/plugin.tar.gz",
       "repositoryUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins"
     }
   ]
