@@ -3,20 +3,12 @@ package sdk
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
-type Context struct {
-	Name          string
-	Manifest      map[string]any
-	DataDirectory string
-}
-
-// ConfigDirectory returns the persistent per-plugin data directory. Plugin
-// updates replace the code directory but never remove this directory.
 func ConfigDirectory() string {
 	if value := os.Getenv("KIOSK_PLUGIN_CONFIG"); value != "" {
 		os.MkdirAll(value, 0750)
@@ -36,6 +28,66 @@ func ConfigDirectory() string {
 	return value
 }
 
+type Manifest struct {
+	Name        string            `json:"name"`
+	Version     string            `json:"version"`
+	Author      string            `json:"author,omitempty"`
+	Description string            `json:"description,omitempty"`
+	Homepage    string            `json:"homepage,omitempty"`
+	License     string            `json:"license,omitempty"`
+	Port        int               `json:"port"`
+	UI          *UI               `json:"ui,omitempty"`
+	API         *API              `json:"api,omitempty"`
+	Events      []Event           `json:"events,omitempty"`
+	Settings    []Setting         `json:"settings,omitempty"`
+	Caps        []string          `json:"caps,omitempty"`
+	ReqKM       string            `json:"req_km,omitempty"`
+	Commands    map[string]string `json:"cmds,omitempty"`
+	Files       map[string]string `json:"files,omitempty"`
+}
+
+type UI struct {
+	Page    string `json:"page"`
+	Icon    string `json:"icon,omitempty"`
+	Sidebar *bool  `json:"sidebar,omitempty"`
+}
+
+type API struct {
+	Base   string  `json:"base,omitempty"`
+	Routes []Route `json:"routes,omitempty"`
+}
+
+type Route struct {
+	Op     string         `json:"op"`
+	Method string         `json:"method,omitempty"`
+	Desc   string         `json:"desc,omitempty"`
+	Args   map[string]any `json:"args,omitempty"`
+	Result map[string]any `json:"result,omitempty"`
+}
+
+type Event struct {
+	Name    string         `json:"name"`
+	Desc    string         `json:"desc,omitempty"`
+	Payload map[string]any `json:"payload,omitempty"`
+}
+
+type Setting struct {
+	Key      string   `json:"key"`
+	Type     string   `json:"type"`
+	Label    string   `json:"label"`
+	Default  any      `json:"default,omitempty"`
+	Desc     string   `json:"desc,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Required bool     `json:"required,omitempty"`
+}
+
+type Context struct {
+	Name            string
+	Manifest        *Manifest
+	DataDirectory   string
+	ConfigDirectory string
+}
+
 type Request struct {
 	Operation string
 	Params    map[string]any
@@ -52,25 +104,86 @@ type Plugin interface {
 	Info() Info
 }
 
-// ServeHTTP wraps a Plugin into an HTTP handler exposing /ui and /api/*.
-func ServeHTTP(p Plugin, ctx Context) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/ui", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprint(w, "<h1>Plugin UI</h1>")
-	})
-	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
-		op := strings.TrimPrefix(r.URL.Path, "/api/")
-		res, err := p.API(op, Request{Operation: op})
-		if err != nil {
-			http.Error(w, err.Error(), 500)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(res)
-	})
-	return mux
+type ErrorBody struct {
+	Code   string `json:"code"`
+	Msg    string `json:"msg"`
+	Detail any    `json:"detail,omitempty"`
 }
 
-// helper to avoid missing import
-var _ = strings.TrimPrefix
+type ErrorEnvelope struct {
+	OK    bool       `json:"ok"`
+	Error *ErrorBody `json:"error,omitempty"`
+}
+
+func ValidateManifest(manifest *Manifest, currentVersion string, allowedCaps map[string]bool) error {
+	if manifest == nil || manifest.Name == "" {
+		return fmt.Errorf("manifest name is required")
+	}
+	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(manifest.Name) {
+		return fmt.Errorf("manifest name is invalid")
+	}
+	if !regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$`).MatchString(manifest.Version) {
+		return fmt.Errorf("manifest version must be semver")
+	}
+	if manifest.Port <= 0 || manifest.Port > 65535 {
+		return fmt.Errorf("manifest port is required and must be valid")
+	}
+	seen := map[string]bool{}
+	if manifest.API != nil {
+		for i := range manifest.API.Routes {
+			route := &manifest.API.Routes[i]
+			if route.Op == "" || seen[route.Op] {
+				return fmt.Errorf("route operations must be unique and non-empty")
+			}
+			seen[route.Op] = true
+			if route.Method == "" {
+				route.Method = "POST"
+			}
+			route.Method = strings.ToUpper(route.Method)
+			if route.Method != "GET" && route.Method != "POST" && route.Method != "PUT" && route.Method != "DELETE" {
+				return fmt.Errorf("invalid method for route %s", route.Op)
+			}
+		}
+	}
+	for _, cap := range manifest.Caps {
+		if !allowedCaps[cap] {
+			return fmt.Errorf("capability is not allowed: %s", cap)
+		}
+	}
+	if manifest.UI != nil && manifest.UI.Page == "" {
+		return fmt.Errorf("ui.page is required when ui is defined")
+	}
+	for _, setting := range manifest.Settings {
+		valid := map[string]bool{"string": true, "int": true, "float": true, "bool": true, "select": true, "multiselect": true}
+		if setting.Key == "" || setting.Label == "" || !valid[setting.Type] {
+			return fmt.Errorf("invalid setting %s", setting.Key)
+		}
+		if (setting.Type == "select" || setting.Type == "multiselect") && len(setting.Options) == 0 {
+			return fmt.Errorf("setting %s requires options", setting.Key)
+		}
+	}
+	if manifest.ReqKM != "" && currentVersion != "" && newerVersion(manifest.ReqKM, currentVersion) {
+		return fmt.Errorf("plugin requires Kiosk Manager %s", manifest.ReqKM)
+	}
+	return nil
+}
+
+func newerVersion(required, current string) bool {
+	parse := func(value string) [3]int {
+		var result [3]int
+		parts := strings.Split(strings.TrimPrefix(value, "v"), ".")
+		for i := 0; i < len(parts) && i < 3; i++ {
+			fmt.Sscan(parts[i], &result[i])
+		}
+		return result
+	}
+	a, b := parse(required), parse(current)
+	for i := 0; i < 3; i++ {
+		if a[i] != b[i] {
+			return a[i] > b[i]
+		}
+	}
+	return false
+}
+
+func ManifestJSON(manifest *Manifest) ([]byte, error) { return json.MarshalIndent(manifest, "", "  ") }

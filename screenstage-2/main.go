@@ -31,6 +31,8 @@ var (
 	db         *sql.DB
 	dataDir    string
 	httpClient = &http.Client{Timeout: 20 * time.Second}
+	token      string
+	server     *sdk.Server
 )
 
 type Config struct {
@@ -45,16 +47,23 @@ type Config struct {
 
 func init() {
 	dataDir = sdk.ConfigDirectory()
+	os.MkdirAll(dataDir, 0750)
 	os.Chmod(dataDir, 0755)
 	os.MkdirAll(filepath.Join(dataDir, "posters"), 0755)
 	os.Chmod(filepath.Join(dataDir, "posters"), 0755)
-	p := defaultPort
-	if v := os.Getenv("PORT"); v != "" {
+	if v := os.Getenv("KM_PLUGIN_PORT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
-			p = n
+			port = n
+		}
+	} else if v := os.Getenv("PORT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			port = n
 		}
 	}
-	port = p
+	if port == 0 {
+		port = defaultPort
+	}
+	token = os.Getenv("KIOSK_PLUGIN_TOKEN")
 }
 
 func main() {
@@ -80,6 +89,22 @@ CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, start
 	_ = plugin.OnLoad(ctx)
 
 	handler := newHandler(plugin, ctx)
+	// v2 handshake endpoint
+	if m, ok := handler.(*http.ServeMux); ok {
+		m.HandleFunc("/__meta", func(w http.ResponseWriter, r *http.Request) {
+			if token != "" && r.Header.Get("kiosk-token") != token {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			w.Header().Set("kiosk-token", token)
+			w.Header().Set("Content-Type", "application/json")
+			// load manifest from file
+			manifestBytes, _ := os.ReadFile("manifest.json")
+			var manifest map[string]any
+			json.Unmarshal(manifestBytes, &manifest)
+			json.NewEncoder(w).Encode(map[string]any{"ok": true, "manifest": manifest})
+		})
+	}
 	httpServer := &http.Server{Addr: fmt.Sprintf(":%d", port), Handler: handler}
 	go func() {
 		time.Sleep(3 * time.Second)
@@ -177,12 +202,10 @@ func config() Config {
 }
 
 func getSetting(key, fallback string) string {
-	var v string
-	err := db.QueryRow("SELECT value FROM settings WHERE key=?", key).Scan(&v)
-	if err != nil {
-		return fallback
+	if v, ok := sdk.Open().Get(key); ok {
+		return v
 	}
-	return v
+	return fallback
 }
 
 func normalizeJellyfinURL(raw string) string {
@@ -204,7 +227,7 @@ func setSetting(key, value string) {
 	if key == "jellyfinUrl" {
 		value = normalizeJellyfinURL(value)
 	}
-	db.Exec("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", key, value)
+	sdk.Open().Set(key, value)
 }
 
 func jfBase() string {
@@ -637,7 +660,6 @@ func getEnv(k, fallback string) string {
 // HTTP handler
 
 func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
-	sdkHandler := sdk.ServeHTTP(plugin, ctx)
 	mux := http.NewServeMux()
 	// API endpoints at /api/*
 	apiMux := http.NewServeMux()
@@ -797,11 +819,8 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 			http.ServeFile(w, r, filepath.Join(".", "public", "settings.html"))
 			return
 		}
-		// fallback to sdk handler
-		sdkHandler.ServeHTTP(w, r)
+		http.NotFound(w, r)
 	})
-	// also mount sdk handler for /ui
-	mux.Handle("/ui", sdkHandler)
 	return mux
 }
 

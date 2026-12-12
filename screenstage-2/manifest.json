@@ -1,29 +1,90 @@
 {
   "name": "screenstage-2",
-  "version": "1.0.21",
-  "description": "Native Jellyfin movie and 3D movie poster displays.",
-  "author": "binarygeek119",
-  "permissions": [
-    "database",
-    "network",
-    "ui",
-    "system"
-  ],
-  "runtime": "process",
+  "version": "1.0.22",
   "port": 9890,
-  "entry": "screenstage-2",
   "ui": {
-    "title": "ScreenStage 2",
-    "route": "/plugins/screenstage-2",
-    "entry": "public/settings.html"
+    "page": "public/settings.html"
   },
-  "database": {
-    "file": "ScreenStage.db"
+  "api": {
+    "base": "/api",
+    "routes": [
+      {
+        "op": "settings",
+        "method": "GET"
+      },
+      {
+        "op": "settings",
+        "method": "POST"
+      },
+      {
+        "op": "libraries",
+        "method": "POST"
+      },
+      {
+        "op": "sync",
+        "method": "POST"
+      },
+      {
+        "op": "status",
+        "method": "GET"
+      },
+      {
+        "op": "test",
+        "method": "POST"
+      },
+      {
+        "op": "spawn-displays",
+        "method": "POST"
+      }
+    ]
   },
-  "features": {
-    "jellyfin": true,
-    "emby": false,
-    "plex": false,
-    "kodi": false
+  "settings": [
+    {
+      "key": "jellyfinUrl",
+      "type": "string",
+      "label": "Jellyfin URL",
+      "required": true
+    },
+    {
+      "key": "apiKey",
+      "type": "string",
+      "label": "API Key",
+      "required": true
+    },
+    {
+      "key": "userId",
+      "type": "string",
+      "label": "User ID",
+      "required": true
+    },
+    {
+      "key": "movieLibrary",
+      "type": "multiselect",
+      "label": "Movie Libraries"
+    },
+    {
+      "key": "threeDLibrary",
+      "type": "multiselect",
+      "label": "3D Movie Libraries"
+    },
+    {
+      "key": "syncInterval",
+      "type": "int",
+      "label": "Sync Interval (seconds)",
+      "default": 21600
+    },
+    {
+      "key": "assignments",
+      "type": "string",
+      "label": "Assignments (JSON)",
+      "default": "{}"
+    }
+  ],
+  "caps": [
+    "net.out"
+  ],
+  "req_km": "1.5.8",
+  "commands": {
+    "entry": "screenstage-2"
   }
 }
