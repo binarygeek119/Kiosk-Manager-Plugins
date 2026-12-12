@@ -113,8 +113,12 @@ CREATE TABLE IF NOT EXISTS kodi (key TEXT PRIMARY KEY, value TEXT NOT NULL);`
 			}
 			w.Header().Set("kiosk-token", token)
 			w.Header().Set("Content-Type", "application/json")
-			// load manifest from file
-			manifestBytes, _ := os.ReadFile("manifest.json")
+			// load manifest from plugin root
+			root := os.Getenv("KIOSK_PLUGIN_ROOT")
+			if root == "" {
+				root = filepath.Dir(os.Args[0])
+			}
+			manifestBytes, _ := os.ReadFile(filepath.Join(root, "manifest.json"))
 			var manifest map[string]any
 			json.Unmarshal(manifestBytes, &manifest)
 			json.NewEncoder(w).Encode(map[string]any{"ok": true, "manifest": manifest})
