@@ -27,9 +27,10 @@ const (
 )
 
 var (
-	port int
-	db   *sql.DB
-	dataDir string
+	port       int
+	db         *sql.DB
+	dataDir    string
+	httpClient = &http.Client{Timeout: 20 * time.Second}
 )
 
 type Config struct {
@@ -103,10 +104,12 @@ CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, start
 			sessions()
 		}
 	}()
-	if err := syncData(); err != nil {
-		log.Println("initial sync error:", err)
-	}
-	sessions()
+	go func() {
+		if err := syncData(); err != nil {
+			log.Println("initial sync error:", err)
+		}
+		sessions()
+	}()
 	log.Printf("ScreenStage 2 listening on %d", port)
 	if err := httpServer.ListenAndServe(); err != nil {
 		log.Fatal(err)
@@ -228,7 +231,7 @@ func httpGetWith(c Config, path string) ([]byte, error) {
 	authHeader := fmt.Sprintf("MediaBrowser Client=ScreenStage 2, Device=Kiosk Manager, DeviceId=screenstage-2, Version=1.0.0, Token=%s", c.APIKey)
 	req.Header.Set("X-Emby-Authorization", authHeader)
 	req.Header.Set("Authorization", authHeader)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +287,7 @@ func syncData() error {
 			if _, err := os.Stat(posterPath); os.IsNotExist(err) {
 				if _, ok := item["ImageTags"].(map[string]any)["Primary"]; ok {
 					imgURL := fmt.Sprintf("%s/Items/%s/Images/Primary?api_key=%s&quality=90", jfBase(), id, c.APIKey)
-					resp, err := http.Get(imgURL)
+					resp, err := httpClient.Get(imgURL)
 					if err == nil {
 						os.MkdirAll(filepath.Join(dataDir, "posters"), 0755)
 						f, err := os.Create(posterPath)
@@ -478,7 +481,7 @@ func testJellyfin(c Config) error {
 	authHeader := fmt.Sprintf("MediaBrowser Client=ScreenStage 2, Device=Kiosk Manager, DeviceId=screenstage-2, Version=1.0.0, Token=%s", c.APIKey)
 	req.Header.Set("X-Emby-Authorization", authHeader)
 	req.Header.Set("Authorization", authHeader)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return err
 	}
