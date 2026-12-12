@@ -12,10 +12,10 @@
     },
     {
       "name": "screenstage-2",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "description": "Native Jellyfin movie and 3D movie poster displays.",
       "author": "binarygeek119",
-      "downloadUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins/releases/download/screenstage-2-v1.0.3/plugin.tar.gz",
+      "downloadUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins/releases/download/screenstage-2-v1.0.4/plugin.tar.gz",
       "repositoryUrl": "https://github.com/binarygeek119/Kiosk-Manager-Plugins"
     }
   ]

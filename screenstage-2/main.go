@@ -61,7 +61,7 @@ func main() {
 		log.Fatal(err)
 	}
 	var err error
-	db, err = sql.Open("sqlite", filepath.Join(dataDir, "metedata.db"))
+	db, err = sql.Open("sqlite", filepath.Join(dataDir, "ScreenStage.db"))
 	if err != nil {
 		log.Fatal(err)
 	}

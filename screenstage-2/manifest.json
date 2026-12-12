@@ -1,6 +1,6 @@
 {
   "name": "screenstage-2",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Native Jellyfin movie and 3D movie poster displays.",
   "author": "binarygeek119",
   "permissions": [
@@ -18,7 +18,7 @@
     "entry": "public/settings.html"
   },
   "database": {
-    "file": "metedata.db"
+    "file": "ScreenStage.db"
   },
   "features": {
     "jellyfin": true,
