@@ -32,7 +32,7 @@ var (
 	metadataDB  *sql.DB
 	settingsDB  *sql.DB
 	dataDir     string
-	httpClient  = &http.Client{Timeout: 120 * time.Second}
+	httpClient  = &http.Client{Timeout: 300 * time.Second}
 	token       string
 	server      *sdk.Server
 	syncMu      sync.Mutex
@@ -352,20 +352,31 @@ func syncData() error {
 		syncMu.Lock()
 		syncMessage = "Fetching library " + lib.id + "..."
 		syncMu.Unlock()
-		b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags&Limit=10000", c.UserID, lib.id))
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		var data struct {
-			Items []map[string]any `json:"Items"`
-		}
-		if err := json.Unmarshal(b, &data); err != nil {
-			lastErr = err
-			continue
-		}
-		for _, item := range data.Items {
-			pending = append(pending, pendingItem{lib: lib, item: item})
+		startIndex := 0
+		pageLimit := 500
+		for {
+			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
+			if err != nil {
+				lastErr = err
+				break
+			}
+			var data struct {
+				Items []map[string]any `json:"Items"`
+			}
+			if err := json.Unmarshal(b, &data); err != nil {
+				lastErr = err
+				break
+			}
+			if len(data.Items) == 0 {
+				break
+			}
+			for _, item := range data.Items {
+				pending = append(pending, pendingItem{lib: lib, item: item})
+			}
+			startIndex += len(data.Items)
+			if len(data.Items) < pageLimit {
+				break
+			}
 		}
 	}
 
