@@ -400,14 +400,14 @@ func sessions() {
 func displayItem(screen string) map[string]any {
 	c := config()
 	// session
-	row := db.QueryRow(`SELECT s.id, s.item_id, s.position_ticks, s.runtime_ticks, s.is_paused, i.id, i.title, i.tagline, i.actors_json, i.studio, i.official_rating FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.is_paused=0 ORDER BY s.last_updated DESC LIMIT 1`)
+	row := db.QueryRow(`SELECT s.id, s.item_id, s.position_ticks, s.runtime_ticks, s.is_paused, i.id, i.library_type, i.title, i.tagline, i.actors_json, i.studio, i.official_rating FROM sessions s JOIN items i ON i.id=s.item_id WHERE s.is_paused=0 ORDER BY s.last_updated DESC LIMIT 1`)
 	var sid, itemID string
 	var pos, runtime int64
 	var isPaused int
-	var iid, title, tagline, actorsJSON, studio, rating string
-	if err := row.Scan(&sid, &itemID, &pos, &runtime, &isPaused, &iid, &title, &tagline, &actorsJSON, &studio, &rating); err == nil {
+	var iid, libType, title, tagline, actorsJSON, studio, rating string
+	if err := row.Scan(&sid, &itemID, &pos, &runtime, &isPaused, &iid, &libType, &title, &tagline, &actorsJSON, &studio, &rating); err == nil {
 		return map[string]any{
-			"id": iid, "title": title, "tagline": tagline, "actors_json": actorsJSON,
+			"id": iid, "library_type": libType, "title": title, "tagline": tagline, "actors_json": actorsJSON,
 			"studio": studio, "official_rating": rating, "position_ticks": pos, "runtime_ticks": runtime,
 		}
 	}
@@ -416,13 +416,13 @@ func displayItem(screen string) map[string]any {
 		typ = v
 	}
 	var items []map[string]any
-	rows, _ := db.Query("SELECT id,title,tagline,actors_json,studio,official_rating,runtime_ticks FROM items WHERE library_type=? ORDER BY title", typ)
+	rows, _ := db.Query("SELECT id,library_type,title,tagline,actors_json,studio,official_rating,runtime_ticks FROM items WHERE library_type=? ORDER BY title", typ)
 	defer rows.Close()
 	for rows.Next() {
-		var id, title, tagline, actors, studio, rating string
+		var id, libType, title, tagline, actors, studio, rating string
 		var runtime int64
-		rows.Scan(&id, &title, &tagline, &actors, &studio, &rating, &runtime)
-		items = append(items, map[string]any{"id": id, "title": title, "tagline": tagline, "actors_json": actors, "studio": studio, "official_rating": rating, "runtime_ticks": runtime})
+		rows.Scan(&id, &libType, &title, &tagline, &actors, &studio, &rating, &runtime)
+		items = append(items, map[string]any{"id": id, "library_type": libType, "title": title, "tagline": tagline, "actors_json": actors, "studio": studio, "official_rating": rating, "runtime_ticks": runtime})
 	}
 	if len(items) == 0 {
 		return nil
@@ -660,7 +660,11 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 		if s, _ := item["actors_json"].(string); s != "" {
 			json.Unmarshal([]byte(s), &actors)
 		}
-		posterURL := fmt.Sprintf("/posters/%s.jpg", item["id"])
+		libType := "movies"
+		if v, _ := item["library_type"].(string); v != "" {
+			libType = v
+		}
+		posterURL := fmt.Sprintf("/posters/%s/%s.jpg", libType, item["id"])
 		title := html.EscapeString(fmt.Sprint(item["title"]))
 		tagline := html.EscapeString(fmt.Sprint(item["tagline"]))
 		studio := html.EscapeString(fmt.Sprint(item["studio"]))
