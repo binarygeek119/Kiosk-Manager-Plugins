@@ -868,7 +868,7 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
 		for k, v := range body {
-			if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments"}, k) {
+			if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments", "playbackUsers", "playbackDevices"}, k) {
 				if vv, ok := v.(map[string]any); ok {
 					b, _ := json.Marshal(vv)
 					setSetting(k, string(b))
@@ -895,7 +895,7 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 			var body map[string]any
 			json.NewDecoder(r.Body).Decode(&body)
 			for k, v := range body {
-				if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments"}, k) {
+				if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments", "playbackUsers", "playbackDevices"}, k) {
 					if vv, ok := v.(map[string]any); ok {
 						b, _ := json.Marshal(vv)
 						setSetting(k, string(b))
