@@ -1,10 +1,12 @@
 {
   "name": "screenstage-2",
-  "version": "1.0.25",
+  "version": "1.0.26",
   "port": 9890,
   "ui": {
-    "page": "public/settings.html"
+    "page": "public/settings.html",
+    "entry": "public/settings.html"
   },
+  "entry": "screenstage-2",
   "api": {
     "base": "/api",
     "routes": [
