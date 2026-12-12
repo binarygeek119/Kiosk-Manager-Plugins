@@ -1,6 +1,6 @@
 {
   "name": "screenstage-2",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "port": 9890,
   "ui": {
     "page": "public/settings.html",
@@ -10,14 +10,6 @@
   "api": {
     "base": "/api",
     "routes": [
-      {
-        "op": "settings",
-        "method": "GET"
-      },
-      {
-        "op": "settings",
-        "method": "POST"
-      },
       {
         "op": "libraries",
         "method": "POST"
@@ -42,6 +34,13 @@
   },
   "caps": [
     "net.out"
+  ],
+  "settings": [
+    {"key":"jellyfinUrl","type":"string","label":"Jellyfin URL","required":true},
+    {"key":"apiKey","type":"string","label":"Jellyfin API key","required":true},
+    {"key":"userId","type":"string","label":"Jellyfin user ID","required":true},
+    {"key":"movieLibrary","type":"string","label":"Movie library"},
+    {"key":"threeDLibrary","type":"string","label":"3D movie library"}
   ],
   "req_km": "1.5.8",
   "commands": {
