@@ -735,6 +735,27 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 	mux := http.NewServeMux()
 	// API endpoints at /api/*
 	apiMux := http.NewServeMux()
+	saveSettingsHandler := func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		for k, v := range body {
+			if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments"}, k) {
+				if vv, ok := v.(map[string]any); ok {
+					b, _ := json.Marshal(vv)
+					setSetting(k, string(b))
+				} else if vv, ok := v.([]any); ok {
+					b, _ := json.Marshal(vv)
+					setSetting(k, string(b))
+				} else if vv, ok := v.(string); ok {
+					setSetting(k, vv)
+				} else {
+					setSetting(k, fmt.Sprintf("%v", v))
+				}
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"success": true, "message": "Settings saved", "settings": config()})
+	}
 	apiMux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
 			w.Header().Set("Content-Type", "application/json")
@@ -825,6 +846,7 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 		}
 		json.NewEncoder(w).Encode(map[string]any{"success": true, "message": "Connected to Jellyfin successfully"})
 	})
+	apiMux.HandleFunc("/api/save-settings", saveSettingsHandler)
 	mux.Handle("/api/", apiMux)
 	mux.HandleFunc("/display", func(w http.ResponseWriter, r *http.Request) {
 		screen := r.URL.Query().Get("screen")
