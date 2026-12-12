@@ -655,7 +655,11 @@ func spawnDisplays() {
 	log.Printf("spawnDisplays: assignments=%v", c.Assignments)
 	for screen := range c.Assignments {
 		x, y, w, h := displayGeometry(screen)
-		displayBin := filepath.Join(".", "screenstage-display")
+		pluginDir := os.Getenv("KIOSK_PLUGIN_ROOT")
+		if pluginDir == "" {
+			pluginDir = filepath.Dir(os.Args[0])
+		}
+		displayBin := filepath.Join(pluginDir, "screenstage-display")
 		if _, err := os.Stat(displayBin); err != nil {
 			displayBin = "screenstage-display"
 		}
