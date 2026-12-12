@@ -280,13 +280,13 @@ func syncData() error {
 		}
 		for _, item := range data.Items {
 			id, _ := item["Id"].(string)
-			posterPath := filepath.Join("posters", id+".jpg")
+			posterPath := filepath.Join(dataDir, "posters", id+".jpg")
 			if _, err := os.Stat(posterPath); os.IsNotExist(err) {
 				if _, ok := item["ImageTags"].(map[string]any)["Primary"]; ok {
 					imgURL := fmt.Sprintf("%s/Items/%s/Images/Primary?api_key=%s&quality=90", jfBase(), id, c.APIKey)
 					resp, err := http.Get(imgURL)
 					if err == nil {
-						os.MkdirAll("posters", 0755)
+						os.MkdirAll(filepath.Join(dataDir, "posters"), 0755)
 						f, err := os.Create(posterPath)
 						if err == nil {
 							io.Copy(f, resp.Body)
