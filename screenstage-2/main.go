@@ -434,9 +434,30 @@ func sessions() {
 	var nowPlayingRuntime int64
 	var nowPlayingUser, nowPlayingDevice, nowPlayingClient, nowPlayingMethod string
 	var nowPlayingPaused, nowPlayingTranscoding int
+	// optional filters
+	userFilter := []string{}
+	deviceFilter := []string{}
+	if v := strings.TrimSpace(getSetting("playbackUsers", "")); v != "" {
+		for _, p := range strings.Split(v, ",") {
+			userFilter = append(userFilter, strings.TrimSpace(p))
+		}
+	}
+	if v := strings.TrimSpace(getSetting("playbackDevices", "")); v != "" {
+		for _, p := range strings.Split(v, ",") {
+			deviceFilter = append(deviceFilter, strings.TrimSpace(p))
+		}
+	}
 	for _, s := range data {
 		now, _ := s["NowPlayingItem"].(map[string]any)
 		if now == nil {
+			continue
+		}
+		userName, _ := s["UserName"].(string)
+		deviceName, _ := s["DeviceName"].(string)
+		if len(userFilter) > 0 && !contains(userFilter, userName) {
+			continue
+		}
+		if len(deviceFilter) > 0 && !contains(deviceFilter, deviceName) {
 			continue
 		}
 		id, _ := s["Id"].(string)
