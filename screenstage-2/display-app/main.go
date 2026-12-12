@@ -1,0 +1,63 @@
+package main
+
+import (
+	"context"
+	"embed"
+	"flag"
+	"fmt"
+	"os"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+var (
+	configDir string
+	screen    string
+	rotation  string
+	x         int
+	y         int
+	width     int
+	height    int
+)
+
+func main() {
+	flag.StringVar(&configDir, "config-dir", "/var/lib/kiosk-manager/plugins/config", "config directory")
+	flag.StringVar(&screen, "screen", "default", "screen name")
+	flag.StringVar(&rotation, "rotation", "normal", "rotation")
+	flag.IntVar(&x, "x", 0, "x")
+	flag.IntVar(&y, "y", 0, "y")
+	flag.IntVar(&width, "width", 1920, "width")
+	flag.IntVar(&height, "height", 1080, "height")
+	flag.Parse()
+
+	app := NewApp(configDir, screen, rotation)
+
+	err := wails.Run(&options.App{
+		Title:       "ScreenStage 2",
+		Width:       width,
+		Height:      height,
+		Frameless:   true,
+		Fullscreen:  true,
+		AlwaysOnTop: true,
+		AssetServer: &assetserver.Options{
+			Assets: assets,
+		},
+		Bind: []interface{}{app},
+		OnStartup: func(ctx context.Context) {
+			runtime.WindowSetPosition(ctx, x, y)
+			runtime.WindowSetSize(ctx, width, height)
+			runtime.WindowFullscreen(ctx)
+		},
+	})
+	if err != nil {
+		fmt.Println("Error:", err)
+		os.Exit(1)
+	}
+}

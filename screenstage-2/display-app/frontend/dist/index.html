@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ScreenStage 2</title>
+<style>
+  html,body{margin:0;height:100%;background:#050505;color:#fff;font-family:system-ui;overflow:hidden}
+  main{height:100%;display:grid;grid-template-rows:42% 58%}
+  .poster{background:center/contain no-repeat}
+  .info{padding:2vh 4vw;background:#111}
+  h1{font-size:clamp(20px,4vw,70px);margin:.1em 0}
+  p{font-size:clamp(13px,1.8vw,28px);margin:.4em 0;color:#ddd}
+  .bar{height:12px;background:#444;border-radius:8px}
+  .fill{height:100%;background:#39d98a;border-radius:8px}
+  .meta{display:flex;gap:2vw;flex-wrap:wrap}
+  .empty{display:grid;place-items:center;height:100%;font-size:2rem}
+</style>
+</head>
+<body>
+<main id="main" style="display:none">
+  <div class="poster" id="poster"></div>
+  <section class="info">
+    <h1 id="title"></h1>
+    <p id="tagline"></p>
+    <div class="meta">
+      <p id="actors"></p>
+      <p id="studio"></p>
+      <p id="rating"></p>
+    </div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <p id="time"></p>
+  </section>
+</main>
+<div class="empty" id="empty">Configure ScreenStage 2</div>
+<script>
+async function refresh() {
+  try {
+    const state = await window.go.main.App.GetState();
+    if (!state.HasItem) {
+      document.getElementById('empty').style.display='grid';
+      document.getElementById('main').style.display='none';
+      return;
+    }
+    document.getElementById('empty').style.display='none';
+    document.getElementById('main').style.display='grid';
+    document.getElementById('title').textContent = state.Title || '';
+    document.getElementById('tagline').textContent = state.Tagline || '';
+    document.getElementById('actors').textContent = 'Actors: ' + (state.Actors || '');
+    document.getElementById('studio').textContent = 'Studio: ' + (state.Studio || '');
+    document.getElementById('rating').textContent = 'Rating: ' + (state.Rating || '');
+    document.getElementById('fill').style.width = (state.Progress || 0) + '%';
+    document.getElementById('time').textContent = state.TimeText || '';
+    if (state.Poster) {
+      document.getElementById('poster').style.backgroundImage = "url('" + state.Poster + "')";
+    }
+    // rotation
+    const r = state.Rotation || 'normal';
+    let transform = 'none';
+    if (r === 'left') transform = 'rotate(-90deg)';
+    if (r === 'right') transform = 'rotate(90deg)';
+    if (r === 'inverted') transform = 'rotate(180deg)';
+    document.body.style.transform = transform;
+    document.body.style.transformOrigin = 'center center';
+  } catch (e) {
+    console.error(e);
+  }
+}
+setInterval(refresh, 1000);
+refresh();
+</script>
+</body>
+</html>

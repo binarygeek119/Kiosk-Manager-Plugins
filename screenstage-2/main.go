@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -560,33 +561,44 @@ func findXAuthority() string {
 	return ""
 }
 
+func displayGeometry(screen string) (int, int, int, int) {
+	out, err := exec.Command("xrandr", "--query").Output()
+	if err != nil {
+		return 0, 0, 1920, 1080
+	}
+	re := regexp.MustCompile(`(?m)` + regexp.QuoteMeta(screen) + ` connected (?:primary )?(\\d+)x(\\d+)\\+(\\d+)\\+(\\d+)`)
+	m := re.FindStringSubmatch(string(out))
+	if len(m) == 5 {
+		w, _ := strconv.Atoi(m[1])
+		h, _ := strconv.Atoi(m[2])
+		x, _ := strconv.Atoi(m[3])
+		y, _ := strconv.Atoi(m[4])
+		if w > 0 && h > 0 {
+			return x, y, w, h
+		}
+	}
+	return 0, 0, 1920, 1080
+}
+
 func spawnDisplays() {
 	c := config()
 	for screen := range c.Assignments {
-		urlStr := fmt.Sprintf("http://127.0.0.1:%d/display?screen=%s", port, url.QueryEscape(screen))
-		bin := browserBinary()
-		if bin == "" {
-			// fallback to electron if no browser is available
-			electron := os.Getenv("ELECTRON_BIN")
-			if electron == "" {
-				electron = "/opt/kiosk-manager/node_modules/.bin/electron"
-			}
-			cmd := exec.Command(electron, "--no-sandbox", "/opt/kiosk-manager/electron/main.js", "--screen="+screen, "--url="+urlStr)
-			cmd.Env = append(os.Environ(), "DISPLAY="+getEnv("DISPLAY", ":0"), "ELECTRON_DISABLE_SANDBOX=1")
-			cmd.Stdout = nil
-			cmd.Stderr = nil
-			cmd.Start()
-			continue
+		x, y, w, h := displayGeometry(screen)
+		displayBin := filepath.Join(".", "screenstage-display")
+		if _, err := os.Stat(displayBin); err != nil {
+			displayBin = "screenstage-display"
 		}
-		profile := filepath.Join(os.TempDir(), "screenstage-2", screen)
-		os.MkdirAll(profile, 0700)
-		args := []string{"--kiosk", "--start-fullscreen", "--no-first-run", "--disable-session-crashed-bubble", "--disable-infobars", "--noerrdialogs", "--user-data-dir=" + profile, "--app=" + urlStr}
-		if os.Geteuid() == 0 {
-			args = append(args, "--no-sandbox", "--disable-setuid-sandbox")
+		args := []string{
+			"--config-dir=" + dataDir,
+			"--screen=" + screen,
+			"--x=" + strconv.Itoa(x),
+			"--y=" + strconv.Itoa(y),
+			"--width=" + strconv.Itoa(w),
+			"--height=" + strconv.Itoa(h),
+			"--rotation=normal",
 		}
-		cmd := exec.Command(bin, args...)
-		display := getEnv("DISPLAY", ":0")
-		cmd.Env = append(os.Environ(), "DISPLAY="+display)
+		cmd := exec.Command(displayBin, args...)
+		cmd.Env = append(os.Environ(), "DISPLAY="+getEnv("DISPLAY", ":0"))
 		if auth := findXAuthority(); auth != "" {
 			cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
 		}
