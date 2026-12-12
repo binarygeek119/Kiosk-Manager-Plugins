@@ -33,13 +33,13 @@ var (
 )
 
 type Config struct {
-	JellyfinURL   string            `json:"jellyfinUrl"`
-	APIKey        string            `json:"apiKey"`
-	UserID        string            `json:"userId"`
-	MovieLibrary  string            `json:"movieLibrary"`
-	ThreeDLibrary string            `json:"threeDLibrary"`
-	SyncInterval  int               `json:"syncInterval"`
-	Assignments   map[string]string `json:"assignments"`
+	JellyfinURL     string            `json:"jellyfinUrl"`
+	APIKey          string            `json:"apiKey"`
+	UserID          string            `json:"userId"`
+	MovieLibraries  []string          `json:"movieLibrary"`
+	ThreeDLibraries []string          `json:"threeDLibrary"`
+	SyncInterval    int               `json:"syncInterval"`
+	Assignments     map[string]string `json:"assignments"`
 }
 
 func init() {
@@ -142,8 +142,23 @@ func config() Config {
 	c.JellyfinURL = getSetting("jellyfinUrl", "")
 	c.APIKey = getSetting("apiKey", "")
 	c.UserID = getSetting("userId", "")
-	c.MovieLibrary = getSetting("movieLibrary", "")
-	c.ThreeDLibrary = getSetting("threeDLibrary", "")
+	// movieLibrary / threeDLibrary may be stored as a single string or a JSON array
+	parseLibs := func(key string) []string {
+		v := getSetting(key, "")
+		v = strings.TrimSpace(v)
+		if v == "" {
+			return []string{}
+		}
+		if strings.HasPrefix(v, "[") {
+			var arr []string
+			if err := json.Unmarshal([]byte(v), &arr); err == nil {
+				return arr
+			}
+		}
+		return []string{v}
+	}
+	c.MovieLibraries = parseLibs("movieLibrary")
+	c.ThreeDLibraries = parseLibs("threeDLibrary")
 	if v := getSetting("syncInterval", "21600"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			c.SyncInterval = n
@@ -211,7 +226,19 @@ func syncData() error {
 	libraries := []struct {
 		id   string
 		typ  string
-	}{{c.MovieLibrary, "movies"}, {c.ThreeDLibrary, "3d-movies"}}
+	}{}
+	for _, id := range c.MovieLibraries {
+		libraries = append(libraries, struct {
+			id  string
+			typ string
+		}{id, "movies"})
+	}
+	for _, id := range c.ThreeDLibraries {
+		libraries = append(libraries, struct {
+			id  string
+			typ string
+		}{id, "3d-movies"})
+	}
 	var lastErr error
 	for _, lib := range libraries {
 		if lib.id == "" {
@@ -490,6 +517,9 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 			for k, v := range body {
 				if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments"}, k) {
 					if vv, ok := v.(map[string]any); ok {
+						b, _ := json.Marshal(vv)
+						setSetting(k, string(b))
+					} else if vv, ok := v.([]any); ok {
 						b, _ := json.Marshal(vv)
 						setSetting(k, string(b))
 					} else if vv, ok := v.(string); ok {
