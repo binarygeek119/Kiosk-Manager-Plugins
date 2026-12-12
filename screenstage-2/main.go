@@ -79,7 +79,8 @@ func main() {
 	defer metadataDB.Close()
 	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);`
+CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);
+CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, started_at INTEGER, duration INTEGER);`
 	if _, err := metadataDB.Exec(schema); err != nil {
 		log.Fatal(err)
 	}
@@ -417,6 +418,9 @@ func sessions() {
 		return
 	}
 	metadataDB.Exec("DELETE FROM sessions")
+	metadataDB.Exec("DELETE FROM now_playing")
+	var nowPlayingID, nowPlayingTitle, nowPlayingPoster string
+	var nowPlayingRuntime int64
 	for _, s := range data {
 		now, _ := s["NowPlayingItem"].(map[string]any)
 		if now == nil {
@@ -439,6 +443,19 @@ func sessions() {
 			}
 		}
 		metadataDB.Exec("INSERT INTO sessions VALUES(?,?,?,?,?,?)", id, itemID, pos, runtime, paused, time.Now().UnixMilli())
+		if nowPlayingID == "" && paused == 0 {
+			nowPlayingID = itemID
+			nowPlayingTitle, _ = now["Name"].(string)
+			nowPlayingRuntime = runtime
+			// lookup poster path
+			var poster string
+			metadataDB.QueryRow("SELECT poster_path FROM movies WHERE id=?", itemID).Scan(&poster)
+			nowPlayingPoster = poster
+		}
+	}
+	if nowPlayingID != "" {
+		metadataDB.Exec("INSERT INTO now_playing(id,title,poster_path,started_at,duration) VALUES(?,?,?,?,?)",
+			nowPlayingID, nowPlayingTitle, nowPlayingPoster, time.Now().UnixMilli(), nowPlayingRuntime/10000)
 	}
 }
 
