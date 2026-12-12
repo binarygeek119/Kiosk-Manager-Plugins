@@ -45,6 +45,9 @@ type Config struct {
 
 func init() {
 	dataDir = sdk.ConfigDirectory()
+	os.Chmod(dataDir, 0755)
+	os.MkdirAll(filepath.Join(dataDir, "posters"), 0755)
+	os.Chmod(filepath.Join(dataDir, "posters"), 0755)
 	p := defaultPort
 	if v := os.Getenv("PORT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
@@ -596,10 +599,26 @@ func spawnDisplays() {
 			"--height=" + strconv.Itoa(h),
 			"--rotation=normal",
 		}
-		cmd := exec.Command(displayBin, args...)
-		cmd.Env = append(os.Environ(), "DISPLAY="+getEnv("DISPLAY", ":0"))
-		if auth := findXAuthority(); auth != "" {
-			cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
+		display := getEnv("DISPLAY", ":0")
+		auth := findXAuthority()
+		if os.Geteuid() == 0 {
+			user := getEnv("KIOSK_USER", "kiosk")
+			// run the display app as the desktop user so WebKitGTK can access X11
+			runArgs := append([]string{"-u", user, "--", displayBin}, args...)
+			cmd = exec.Command("runuser", runArgs...)
+			cmd.Env = append(os.Environ(), "DISPLAY="+display)
+			if auth != "" {
+				cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
+			}
+			if rd := getEnv("XDG_RUNTIME_DIR", ""); rd != "" {
+				cmd.Env = append(cmd.Env, "XDG_RUNTIME_DIR="+rd)
+			}
+		} else {
+			cmd = exec.Command(displayBin, args...)
+			cmd.Env = append(os.Environ(), "DISPLAY="+display)
+			if auth != "" {
+				cmd.Env = append(cmd.Env, "XAUTHORITY="+auth)
+			}
 		}
 		cmd.Stdout = nil
 		cmd.Stderr = nil
