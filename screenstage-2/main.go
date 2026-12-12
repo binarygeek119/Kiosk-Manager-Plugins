@@ -601,6 +601,7 @@ func spawnDisplays() {
 		}
 		display := getEnv("DISPLAY", ":0")
 		auth := findXAuthority()
+		var cmd *exec.Cmd
 		if os.Geteuid() == 0 {
 			user := getEnv("KIOSK_USER", "kiosk")
 			// run the display app as the desktop user so WebKitGTK can access X11
