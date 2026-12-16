@@ -59,15 +59,21 @@ async function refresh() {
     const typeEl = document.getElementById('type3d');
     if (state.Is3D) { typeEl.src = 'images/Type/3D.svg'; typeEl.style.display = 'inline-block'; } else { typeEl.src = 'images/Type/2D.svg'; typeEl.style.display = 'inline-block'; }
     const ratingEl = document.getElementById('rating');
-    const ratingVal = (state.Rating || '').toUpperCase().replace(/[^A-Z0-9-]/g,'');
-    const ratingMap = {'G':'G','PG':'PG','PG-13':'PG-13','PG13':'PG-13','R':'R','NC-17':'NC-17','NC17':'NC-17','NR':'NR','UR':'UNRATED','NOTRATED':'NR','UNRATED':'UNRATED'};
-    const imgName = ratingMap[ratingVal] || 'NR';
-    ratingEl.src = 'images/MPA/' + imgName + '.svg';
-    ratingEl.alt = ratingVal || 'NR';
+    const ratingVal = (state.Rating || '').trim();
     if (!ratingVal) {
       ratingEl.style.display = 'none';
     } else {
       ratingEl.style.display = 'inline-block';
+      const upper = ratingVal.toUpperCase();
+      if (upper.startsWith('TV-') || upper.startsWith('TV')) {
+        ratingEl.src = 'images/Parental_Guidelines/' + ratingVal + '.svg';
+      } else {
+        const key = upper.replace(/[^A-Z0-9-]/g,'');
+        const ratingMap = {'G':'G','PG':'PG','PG13':'PG-13','PG-13':'PG-13','R':'R','NC17':'NC-17','NC-17':'NC-17','NR':'NR','UR':'UNRATED','NOTRATED':'NR','UNRATED':'UNRATED'};
+        const imgName = ratingMap[key] || 'NR';
+        ratingEl.src = 'images/MPA/' + imgName + '.svg';
+      }
+      ratingEl.alt = ratingVal;
     }
     const arEl = document.getElementById('aspectRatio');
     if (state.AspectRatio) {
