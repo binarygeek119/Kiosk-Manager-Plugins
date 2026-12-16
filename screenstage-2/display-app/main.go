@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -60,6 +63,36 @@ func main() {
 		},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
+			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fmt.Println("HANDLER CALLED: path=", r.URL.Path, "method=", r.Method)
+				if r.URL.Path == "/api/state" {
+					state := app.GetState()
+					w.Header().Set("Content-Type", "application/json")
+					json.NewEncoder(w).Encode(state)
+					return
+				}
+				path := r.URL.Path
+				if path == "/" { path = "/index.html" }
+				path = strings.TrimPrefix(path, "/")
+				data, err := assets.ReadFile("frontend/dist/" + path)
+				if err != nil {
+					http.NotFound(w, r)
+					return
+				}
+				if strings.HasSuffix(path, ".html") {
+					w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				} else if strings.HasSuffix(path, ".css") {
+					w.Header().Set("Content-Type", "text/css")
+				} else if strings.HasSuffix(path, ".js") {
+					w.Header().Set("Content-Type", "application/javascript")
+				} else if strings.HasSuffix(path, ".png") {
+					w.Header().Set("Content-Type", "image/png")
+				} else if strings.HasSuffix(path, ".jpg") || strings.HasSuffix(path, ".jpeg") {
+					w.Header().Set("Content-Type", "image/jpeg")
+				}
+				fmt.Println("HANDLER: path=", path, "content-type=", w.Header().Get("Content-Type"), "datalen=", len(data))
+				w.Write(data)
+			}),
 		},
 		Bind: []interface{}{app},
 		OnStartup: func(ctx context.Context) {
