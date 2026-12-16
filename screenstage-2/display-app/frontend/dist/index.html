@@ -57,8 +57,8 @@ async function refresh() {
     // rotation
     const r = state.Rotation || 'normal';
     let transform = 'none';
-    if (r === 'left') transform = 'rotate(-90deg)';
-    if (r === 'right') transform = 'rotate(90deg)';
+    if (r === 'left') transform = 'rotate(90deg)';
+    if (r === 'right') transform = 'rotate(-90deg)';
     if (r === 'inverted') transform = 'rotate(180deg)';
     document.body.style.transform = transform;
     document.body.style.transformOrigin = 'center center';
