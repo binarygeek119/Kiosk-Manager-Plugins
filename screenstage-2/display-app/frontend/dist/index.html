@@ -5,14 +5,21 @@
 <title>ScreenStage 2</title>
 <style>
   html,body{margin:0;height:100%;background:#050505;color:#fff;font-family:system-ui;overflow:hidden}
-  main{height:100%;display:grid;grid-template-rows:42% 58%}
+  main{height:100%;display:grid;grid-template-rows:80% 20%}
   .poster{background:center/contain no-repeat}
-  .info{padding:2vh 4vw;background:#111}
-  h1{font-size:clamp(20px,4vw,70px);margin:.1em 0}
-  p{font-size:clamp(13px,1.8vw,28px);margin:.4em 0;color:#ddd}
-  .bar{height:12px;background:#444;border-radius:8px}
+  .info{padding:1vh 4vw;background:#111;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+  h1{font-size:clamp(16px,3vw,48px);margin:.1em 0}
+  p{font-size:clamp(11px,1.4vw,20px);margin:.2em 0;color:#ddd}
+  .bar{height:8px;background:#444;border-radius:8px}
   .fill{height:100%;background:#39d98a;border-radius:8px}
-  .meta{display:flex;gap:2vw;flex-wrap:wrap}
+  .meta{display:flex;gap:2vw;flex-wrap:wrap;align-items:center}
+  .mpa{display:inline-block;padding:2px 8px;border-radius:4px;font-weight:700;font-size:clamp(12px,1.6vw,22px);color:#fff;text-align:center;min-width:40px}
+  .mpa-g{background:#2e7d32}
+  .mpa-pg{background:#1565c0}
+  .mpa-pg13{background:#f9a825;color:#000}
+  .mpa-r{background:#c62828}
+  .mpa-nc17{background:#b71c1c}
+  .mpa-nr,.mpa-ur,.mpa-notrated{background:#546e7a}
   .empty{display:grid;place-items:center;height:100%;font-size:2rem}
 </style>
 </head>
@@ -25,7 +32,7 @@
     <div class="meta">
       <p id="actors"></p>
       <p id="studio"></p>
-      <p id="rating"></p>
+      <span id="rating" class="mpa"></span>
     </div>
     <div class="bar"><div class="fill" id="fill"></div></div>
     <p id="time"></p>
@@ -48,7 +55,10 @@ async function refresh() {
     document.getElementById('tagline').textContent = state.Tagline || '';
     document.getElementById('actors').textContent = 'Actors: ' + (state.Actors || '');
     document.getElementById('studio').textContent = 'Studio: ' + (state.Studio || '');
-    document.getElementById('rating').textContent = 'Rating: ' + (state.Rating || '');
+    const ratingEl = document.getElementById('rating');
+    const r = (state.Rating || '').toUpperCase().replace(/[^A-Z0-9-]/g,'');
+    ratingEl.textContent = r || 'NR';
+    ratingEl.className = 'mpa mpa-' + r.toLowerCase().replace('pg-13','pg13').replace('nc-17','nc17').replace('notrated','notrated').replace('unrated','ur');
     document.getElementById('fill').style.width = (state.Progress || 0) + '%';
     document.getElementById('time').textContent = state.TimeText || '';
     if (state.Poster) {
