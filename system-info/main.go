@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -250,7 +251,11 @@ func getSystemInfo() map[string]any {
 }
 
 func main() {
-	manifestBytes, _ := os.ReadFile("manifest.json")
+	pluginDir := os.Getenv("KIOSK_PLUGIN_ROOT")
+	if pluginDir == "" {
+		pluginDir = "."
+	}
+	manifestBytes, _ := os.ReadFile(filepath.Join(pluginDir, "manifest.json"))
 	var manifest sdk.Manifest
 	json.Unmarshal(manifestBytes, &manifest)
 
