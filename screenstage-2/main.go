@@ -165,6 +165,18 @@ CREATE TABLE IF NOT EXISTS kodi (key TEXT PRIMARY KEY, value TEXT NOT NULL);`
 		if interval < time.Hour {
 			interval = time.Hour
 		}
+		if interval > 24*time.Hour {
+			interval = 24 * time.Hour
+		}
+		// check if last sync was missed (more than 24h ago)
+		lastSync := lastSyncTime()
+		if lastSync.IsZero() || time.Since(lastSync) > 24*time.Hour {
+			log.Println("last sync missed or never run, syncing now")
+			if err := syncData(); err != nil {
+				log.Println("sync error:", err)
+			}
+			sessions()
+		}
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for range ticker.C {
@@ -173,12 +185,6 @@ CREATE TABLE IF NOT EXISTS kodi (key TEXT PRIMARY KEY, value TEXT NOT NULL);`
 			}
 			sessions()
 		}
-	}()
-	go func() {
-		if err := syncData(); err != nil {
-			log.Println("initial sync error:", err)
-		}
-		sessions()
 	}()
 	log.Printf("ScreenStage 2 listening on %d", port)
 	if err := httpServer.ListenAndServe(); err != nil {
@@ -690,6 +696,15 @@ func testJellyfin(c Config) error {
 		return fmt.Errorf("Jellyfin returned HTTP %d: %s", resp.StatusCode, string(b))
 	}
 	return nil
+}
+
+func lastSyncTime() time.Time {
+	row := metadataDB.QueryRow("SELECT completed_at FROM sync_log ORDER BY id DESC LIMIT 1")
+	var completed int64
+	if err := row.Scan(&completed); err == nil && completed > 0 {
+		return time.UnixMilli(completed)
+	}
+	return time.Time{}
 }
 
 func status() map[string]any {
