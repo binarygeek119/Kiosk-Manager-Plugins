@@ -29,6 +29,7 @@ type DisplayState struct {
 	Progress   int    `json:"Progress"`
 	TimeText   string `json:"TimeText"`
 	Poster     string `json:"Poster"`
+	Backdrop   string `json:"Backdrop"`
 	Rotation   string `json:"Rotation"`
 	HasItem    bool   `json:"HasItem"`
 	UserName   string `json:"UserName"`
@@ -66,8 +67,9 @@ func (a *App) GetState() DisplayState {
 	var id, libType, title, tagline, actorsJSON, studio, rating string
 	var startedAt, durationMs int64
 	var userName, deviceName string
-	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
-	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName); err != nil {
+	var backdropPath string
+	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name, m.backdrop_path FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
+	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName, &backdropPath); err != nil {
 		// nothing playing: rotate a random cached movie every 60s
 		a.mu.Lock()
 		if a.idleMovieID == "" || time.Since(a.idleLast) >= 60*time.Second {
@@ -75,9 +77,9 @@ func (a *App) GetState() DisplayState {
 			if assign == "" {
 				assign = "movies"
 			}
-			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
+			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
 			var rt int64
-			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt); err != nil {
+			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath); err != nil {
 				a.mu.Unlock()
 				return state
 			}
@@ -87,9 +89,9 @@ func (a *App) GetState() DisplayState {
 			durationMs = 0
 		} else {
 			// reload the same movie
-			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks FROM movies WHERE id=?`, a.idleMovieID)
+			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path FROM movies WHERE id=?`, a.idleMovieID)
 			var rt int64
-			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt); err != nil {
+			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath); err != nil {
 				a.idleMovieID = ""
 				a.mu.Unlock()
 				return state
@@ -176,6 +178,18 @@ func (a *App) GetState() DisplayState {
 		}
 	} else {
 		_ = err
+	}
+	// load backdrop/background image
+	if backdropPath != "" {
+		fullBackdropPath := filepath.Join(a.configDir, backdropPath)
+		if data, err := os.ReadFile(fullBackdropPath); err == nil {
+			state.Backdrop = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
+		}
+	} else {
+		bgPath := filepath.Join(a.configDir, "posters", libType, "backgrounds", id+".jpg")
+		if data, err := os.ReadFile(bgPath); err == nil {
+			state.Backdrop = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
+		}
 	}
 	return state
 }

@@ -59,6 +59,10 @@ func init() {
 	os.Chmod(dataDir, 0755)
 	os.MkdirAll(filepath.Join(dataDir, "posters"), 0755)
 	os.Chmod(filepath.Join(dataDir, "posters"), 0755)
+	// backgrounds folders for backdrop images
+	for _, t := range []string{"movies", "3d-movies"} {
+		os.MkdirAll(filepath.Join(dataDir, "posters", t, "backgrounds"), 0755)
+	}
 	if v := os.Getenv("KM_PLUGIN_PORT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			port = n
@@ -86,13 +90,15 @@ func main() {
 	defer metadataDB.Close()
 	metadataDB.Exec("PRAGMA journal_mode=WAL")
 	metadataDB.Exec("PRAGMA busy_timeout=5000")
-	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, last_synced INTEGER NOT NULL);
+	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, user_name TEXT, device_name TEXT, client TEXT, started_at INTEGER, duration INTEGER, is_paused INTEGER, is_transcoding INTEGER, play_method TEXT);`
 	if _, err := metadataDB.Exec(schema); err != nil {
 		log.Fatal(err)
 	}
+	// migrate: add backdrop_path column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN backdrop_path TEXT")
 
 	// settings database (ScreenStage.db) with per-service tables
 	settingsDB, err = sql.Open("sqlite", filepath.Join(dataDir, "ScreenStage.db"))
@@ -357,7 +363,7 @@ func syncData() error {
 		startIndex := 0
 		pageLimit := 500
 		for {
-			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
+			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags,BackdropImageTags&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
 			if err != nil {
 				lastErr = err
 				break
@@ -409,6 +415,25 @@ func syncData() error {
 				}
 			}
 		}
+		// download backdrop/background image if missing
+		backdropPath := filepath.Join(dataDir, "posters", lib.typ, "backgrounds", id+".jpg")
+		if _, err := os.Stat(backdropPath); os.IsNotExist(err) {
+			if tags, ok := item["BackdropImageTags"].([]any); ok && len(tags) > 0 {
+				bgURL := fmt.Sprintf("%s/Items/%s/Images/Backdrop?api_key=%s&quality=70&maxWidth=1920", strings.TrimRight(c.JellyfinURL, "/"), id, c.APIKey)
+				resp, err := httpClient.Get(bgURL)
+				if err == nil && resp.StatusCode == 200 {
+					os.MkdirAll(filepath.Join(dataDir, "posters", lib.typ, "backgrounds"), 0755)
+					f, err := os.Create(backdropPath)
+					if err == nil {
+						io.Copy(f, resp.Body)
+						f.Close()
+					}
+					resp.Body.Close()
+				} else if resp != nil {
+					resp.Body.Close()
+				}
+			}
+		}
 		// actors
 		actors := []string{}
 		if people, ok := item["People"].([]any); ok {
@@ -451,8 +476,8 @@ func syncData() error {
 		if rt, ok := item["RunTimeTicks"].(float64); ok {
 			runtime = int64(rt)
 		}
-		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, time.Now().UnixMilli())
+		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, time.Now().UnixMilli())
 		count++
 		syncMu.Lock()
 		syncPercent = (i + 1) * 100 / total
