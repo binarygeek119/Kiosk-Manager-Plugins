@@ -24,9 +24,10 @@
     <h1 id="title"></h1>
     <p id="tagline"></p>
     <div class="meta" style="justify-content:space-between;width:100%">
-      <div style="display:flex;gap:2vw;flex-wrap:wrap">
+      <div style="display:flex;gap:2vw;flex-wrap:wrap;align-items:center">
         <p id="actors"></p>
         <p id="studio"></p>
+        <span id="type3d" style="padding:2px 8px;border-radius:4px;font-weight:700;font-size:clamp(12px,1.6vw,22px);background:#7c3aed;color:#fff"></span>
       </div>
       <img id="rating" class="mpa-img" alt="" style="margin-left:auto" />
     </div>
@@ -52,6 +53,8 @@ async function refresh() {
     document.getElementById('tagline').textContent = state.Tagline || '';
     document.getElementById('actors').textContent = 'Actors: ' + (state.Actors || '');
     document.getElementById('studio').textContent = 'Studio: ' + (state.Studio || '');
+    const typeEl = document.getElementById('type3d');
+    if (state.Is3D) { typeEl.textContent = '3D'; typeEl.style.display = 'inline-block'; } else { typeEl.textContent = '2D'; typeEl.style.display = 'inline-block'; typeEl.style.background = '#475569'; }
     const ratingEl = document.getElementById('rating');
     const ratingVal = (state.Rating || '').toUpperCase().replace(/[^A-Z0-9-]/g,'');
     const ratingMap = {'G':'G','PG':'PG','PG-13':'PG-13','PG13':'PG-13','R':'R','NC-17':'NC-17','NC17':'NC-17','NR':'NR','UR':'UNRATED','NOTRATED':'NR','UNRATED':'UNRATED'};

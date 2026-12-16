@@ -90,7 +90,7 @@ func main() {
 	defer metadataDB.Close()
 	metadataDB.Exec("PRAGMA journal_mode=WAL")
 	metadataDB.Exec("PRAGMA busy_timeout=5000")
-	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, last_synced INTEGER NOT NULL);
+	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, user_name TEXT, device_name TEXT, client TEXT, started_at INTEGER, duration INTEGER, is_paused INTEGER, is_transcoding INTEGER, play_method TEXT);`
@@ -99,6 +99,10 @@ CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, u
 	}
 	// migrate: add backdrop_path column if missing
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN backdrop_path TEXT")
+	// migrate: add is_3d column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN is_3d INTEGER NOT NULL DEFAULT 0")
+	// migrate: add video_3d_format column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN video_3d_format TEXT")
 
 	// settings database (ScreenStage.db) with per-service tables
 	settingsDB, err = sql.Open("sqlite", filepath.Join(dataDir, "ScreenStage.db"))
@@ -369,7 +373,7 @@ func syncData() error {
 		startIndex := 0
 		pageLimit := 500
 		for {
-			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags,BackdropImageTags&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
+			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags,BackdropImageTags,Video3DFormat&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
 			if err != nil {
 				lastErr = err
 				break
@@ -482,8 +486,16 @@ func syncData() error {
 		if rt, ok := item["RunTimeTicks"].(float64); ok {
 			runtime = int64(rt)
 		}
-		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, time.Now().UnixMilli())
+		is3D := 0
+		if lib.typ == "3d-movies" {
+			is3D = 1
+		}
+		video3DFormat, _ := item["Video3DFormat"].(string)
+		if video3DFormat == "None" {
+			video3DFormat = ""
+		}
+		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,is_3d,video_3d_format,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, is3D, video3DFormat, time.Now().UnixMilli())
 		count++
 		syncMu.Lock()
 		syncPercent = (i + 1) * 100 / total
