@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 140" width="400" height="140" role="img" aria-label="MPA NOT RATED - NR">
+  <g fill="none" stroke="#fff" stroke-width="3">
+    <rect x="3" y="3" width="369" height="108"/>
+    <line x1="170" y1="3" x2="170" y2="111"/>
+    <rect x="3" y="111" width="369" height="23"/>
+    <rect x="322" y="111" width="46" height="23"/>
+  </g>
+  <rect x="3" y="3" width="167" height="23" fill="#fff"/>
+  <text x="86" y="19.5" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="12.5" fill="#000" text-anchor="middle" textLength="130" lengthAdjust="spacingAndGlyphs">NOT RATED</text>
+  <text x="86" y="95" font-family="Times New Roman, Times, serif" font-weight="bold" font-size="72" fill="#9E9E9E" text-anchor="middle">NR</text>
+  <g font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" fill="#fff">
+    <text x="182" y="38" font-size="14">NO RATING</text>
+    <text x="182" y="58" font-size="14">ASSIGNED</text>
+    <text x="182" y="78" font-size="14">CONTENT</text>
+    <text x="182" y="98" font-size="14">VARIES</text>
+  </g>
+  <text x="162" y="127" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="12.5" fill="#fff" text-anchor="middle" textLength="300" lengthAdjust="spacingAndGlyphs">This Motion Picture Has Not Been Rated</text>
+  <g fill="none" stroke="#fff" stroke-width="1.6">
+    <ellipse cx="345" cy="122.5" rx="17" ry="7"/>
+    <ellipse cx="345" cy="122.5" rx="9" ry="3.6"/>
+  </g>
+  <text x="345" y="127" font-family="Times New Roman, serif" font-weight="bold" font-size="12" fill="#fff" text-anchor="middle">G</text>
+  <circle cx="381" cy="128" r="6.5" fill="none" stroke="#fff" stroke-width="1.4"/>
+  <text x="381" y="131.5" font-family="Arial, Helvetica, sans-serif" font-size="8.5" fill="#fff" text-anchor="middle">R</text>
+</svg>
