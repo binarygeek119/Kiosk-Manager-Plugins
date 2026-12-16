@@ -21,21 +21,21 @@ import (
 )
 
 type DisplayState struct {
-	Title      string `json:"title"`
-	Tagline    string `json:"tagline"`
-	Actors     string `json:"actors"`
-	Studio     string `json:"studio"`
-	Rating     string `json:"rating"`
-	Progress   int    `json:"progress"`
-	TimeText   string `json:"timeText"`
-	Poster     string `json:"poster"`
-	Rotation   string `json:"rotation"`
-	HasItem    bool   `json:"hasItem"`
-	UserName   string `json:"userName"`
-	DeviceName string `json:"deviceName"`
-	Identity   string `json:"identity"`
-	StartedAt  int64  `json:"startedAt"`
-	DurationMs int64  `json:"durationMs"`
+	Title      string `json:"Title"`
+	Tagline    string `json:"Tagline"`
+	Actors     string `json:"Actors"`
+	Studio     string `json:"Studio"`
+	Rating     string `json:"Rating"`
+	Progress   int    `json:"Progress"`
+	TimeText   string `json:"TimeText"`
+	Poster     string `json:"Poster"`
+	Rotation   string `json:"Rotation"`
+	HasItem    bool   `json:"HasItem"`
+	UserName   string `json:"UserName"`
+	DeviceName string `json:"DeviceName"`
+	Identity   string `json:"Identity"`
+	StartedAt  int64  `json:"StartedAt"`
+	DurationMs int64  `json:"DurationMs"`
 }
 
 type App struct {
