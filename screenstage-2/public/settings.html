@@ -77,6 +77,11 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
       <button onclick="loadLibraries()" class="secondary">Load Jellyfin Libraries</button>
     </div>
     <pre id="status"></pre>
+
+    <h2>Movie Libraries</h2>
+    <div id="movieLibs" style="margin:0 0 12px"></div>
+    <h2>3D Movie Libraries</h2>
+    <div id="threeLibs" style="margin:0 0 12px"></div>
   </section>
 </div>
 
@@ -93,10 +98,6 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
   <section>
     <h2 style="margin-top:0">Now Showing</h2>
     <p style="color:#94a3b8;font-size:.9rem">Configure which libraries are displayed as posters on the kiosk screens.</p>
-    <h3>Movie Libraries</h3>
-    <div id="movieLibs" style="margin:0 0 12px"></div>
-    <h3>3D Movie Libraries</h3>
-    <div id="threeLibs" style="margin:0 0 12px"></div>
     <div class="row">
       <button onclick="save()">Save Settings</button>
       <button onclick="sync()" class="secondary">Sync Posters and Metadata</button>
