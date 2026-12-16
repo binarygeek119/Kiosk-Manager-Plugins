@@ -21,23 +21,24 @@ import (
 )
 
 type DisplayState struct {
-	Title      string `json:"Title"`
-	Tagline    string `json:"Tagline"`
-	Actors     string `json:"Actors"`
-	Studio     string `json:"Studio"`
-	Rating     string `json:"Rating"`
-	Progress   int    `json:"Progress"`
-	TimeText   string `json:"TimeText"`
-	Poster     string `json:"Poster"`
-	Backdrop   string `json:"Backdrop"`
-	Is3D       bool   `json:"Is3D"`
-	Rotation   string `json:"Rotation"`
-	HasItem    bool   `json:"HasItem"`
-	UserName   string `json:"UserName"`
-	DeviceName string `json:"DeviceName"`
-	Identity   string `json:"Identity"`
-	StartedAt  int64  `json:"StartedAt"`
-	DurationMs int64  `json:"DurationMs"`
+	Title       string `json:"Title"`
+	Tagline     string `json:"Tagline"`
+	Actors      string `json:"Actors"`
+	Studio      string `json:"Studio"`
+	Rating      string `json:"Rating"`
+	Progress    int    `json:"Progress"`
+	TimeText    string `json:"TimeText"`
+	Poster      string `json:"Poster"`
+	Backdrop    string `json:"Backdrop"`
+	Is3D        bool   `json:"Is3D"`
+	AspectRatio string `json:"AspectRatio"`
+	Rotation    string `json:"Rotation"`
+	HasItem     bool   `json:"HasItem"`
+	UserName    string `json:"UserName"`
+	DeviceName  string `json:"DeviceName"`
+	Identity    string `json:"Identity"`
+	StartedAt   int64  `json:"StartedAt"`
+	DurationMs  int64  `json:"DurationMs"`
 }
 
 type App struct {
@@ -70,8 +71,9 @@ func (a *App) GetState() DisplayState {
 	var userName, deviceName string
 	var backdropPath string
 	var is3D int
-	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name, m.backdrop_path, m.is_3d FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
-	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName, &backdropPath, &is3D); err != nil {
+	var aspectRatio string
+	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name, m.backdrop_path, m.is_3d, m.aspect_ratio FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
+	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName, &backdropPath, &is3D, &aspectRatio); err != nil {
 		// nothing playing: rotate a random cached movie every 60s
 		a.mu.Lock()
 		if a.idleMovieID == "" || time.Since(a.idleLast) >= 60*time.Second {
@@ -79,9 +81,9 @@ func (a *App) GetState() DisplayState {
 			if assign == "" {
 				assign = "movies"
 			}
-			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
+			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
 			var rt int64
-			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D); err != nil {
+			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio); err != nil {
 				a.mu.Unlock()
 				return state
 			}
@@ -91,9 +93,9 @@ func (a *App) GetState() DisplayState {
 			durationMs = 0
 		} else {
 			// reload the same movie
-			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d FROM movies WHERE id=?`, a.idleMovieID)
+			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio FROM movies WHERE id=?`, a.idleMovieID)
 			var rt int64
-			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D); err != nil {
+			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio); err != nil {
 				a.idleMovieID = ""
 				a.mu.Unlock()
 				return state
@@ -108,6 +110,7 @@ func (a *App) GetState() DisplayState {
 
 	state.HasItem = true
 	state.Is3D = is3D == 1
+	state.AspectRatio = aspectRatio
 	state.Title = title
 	state.Tagline = tagline
 	state.Studio = studio

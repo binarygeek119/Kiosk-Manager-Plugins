@@ -90,7 +90,7 @@ func main() {
 	defer metadataDB.Close()
 	metadataDB.Exec("PRAGMA journal_mode=WAL")
 	metadataDB.Exec("PRAGMA busy_timeout=5000")
-	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, last_synced INTEGER NOT NULL);
+	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, aspect_ratio TEXT, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, user_name TEXT, device_name TEXT, client TEXT, started_at INTEGER, duration INTEGER, is_paused INTEGER, is_transcoding INTEGER, play_method TEXT);`
@@ -103,6 +103,8 @@ CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, u
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN is_3d INTEGER NOT NULL DEFAULT 0")
 	// migrate: add video_3d_format column if missing
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN video_3d_format TEXT")
+	// migrate: add aspect_ratio column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN aspect_ratio TEXT")
 
 	// settings database (ScreenStage.db) with per-service tables
 	settingsDB, err = sql.Open("sqlite", filepath.Join(dataDir, "ScreenStage.db"))
@@ -494,8 +496,30 @@ func syncData() error {
 		if video3DFormat == "None" {
 			video3DFormat = ""
 		}
-		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,is_3d,video_3d_format,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, is3D, video3DFormat, time.Now().UnixMilli())
+		// calculate aspect ratio from width/height
+		aspectRatio := ""
+		if w, ok := item["Width"].(float64); ok && w > 0 {
+			if h, ok := item["Height"].(float64); ok && h > 0 {
+				ratio := w / h
+				// round to nearest common aspect ratio
+				candidates := []float64{1.25, 1.33, 1.43, 1.56, 1.66, 1.78, 1.85, 2.00, 2.33, 2.39, 2.76}
+				best := candidates[0]
+				bestDiff := 999.0
+				for _, c := range candidates {
+					diff := ratio - c
+					if diff < 0 {
+						diff = -diff
+					}
+					if diff < bestDiff {
+						bestDiff = diff
+						best = c
+					}
+				}
+				aspectRatio = fmt.Sprintf("%.2f", best)
+			}
+		}
+		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,is_3d,video_3d_format,aspect_ratio,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, is3D, video3DFormat, aspectRatio, time.Now().UnixMilli())
 		count++
 		syncMu.Lock()
 		syncPercent = (i + 1) * 100 / total
