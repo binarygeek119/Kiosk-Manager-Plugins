@@ -90,7 +90,7 @@ func main() {
 	defer metadataDB.Close()
 	metadataDB.Exec("PRAGMA journal_mode=WAL")
 	metadataDB.Exec("PRAGMA busy_timeout=5000")
-	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, aspect_ratio TEXT, last_synced INTEGER NOT NULL);
+	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, aspect_ratio TEXT, audio_format TEXT, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, user_name TEXT, device_name TEXT, client TEXT, started_at INTEGER, duration INTEGER, is_paused INTEGER, is_transcoding INTEGER, play_method TEXT);`
@@ -105,6 +105,8 @@ CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, u
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN video_3d_format TEXT")
 	// migrate: add aspect_ratio column if missing
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN aspect_ratio TEXT")
+	// migrate: add audio_format column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN audio_format TEXT")
 
 	// settings database (ScreenStage.db) with per-service tables
 	settingsDB, err = sql.Open("sqlite", filepath.Join(dataDir, "ScreenStage.db"))
@@ -326,6 +328,89 @@ func httpGetWith(c Config, path string) ([]byte, error) {
 	return b, nil
 }
 
+func detectAudioFormat(item map[string]any) string {
+	streams, ok := item["MediaStreams"].([]any)
+	if !ok {
+		return ""
+	}
+	for _, s := range streams {
+		sm, ok := s.(map[string]any)
+		if !ok || sm["Type"] != "Audio" {
+			continue
+		}
+		if isDefault, _ := sm["IsDefault"].(bool); !isDefault {
+			// still use first audio stream if no default found
+		}
+		codec, _ := sm["Codec"].(string)
+		codec = strings.ToLower(codec)
+		channels, _ := sm["Channels"].(float64)
+		spatial, _ := sm["AudioSpatialFormat"].(string)
+		profile, _ := sm["Profile"].(string)
+		profile = strings.ToLower(profile)
+
+		// Dolby Atmos
+		if spatial == "DolbyAtmos" {
+			return "Dolby Atmos"
+		}
+		// DTS:X
+		if spatial == "DTSX" {
+			return "DTS_X"
+		}
+		// Auro-3D (check profile or title)
+		title, _ := sm["DisplayTitle"].(string)
+		if strings.Contains(strings.ToLower(title), "auro") {
+			return "Auro-3D"
+		}
+		// DTS-HD Master Audio
+		if codec == "dts" && strings.Contains(profile, "dts-hd ma") {
+			return "DTS-HD Master Audio"
+		}
+		// DTS
+		if codec == "dts" {
+			return "DTS"
+		}
+		// Dolby Digital 7.1
+		if codec == "ac3" && channels >= 8 {
+			return "Dolby Digital 7.1"
+		}
+		// Dolby Digital 5.1
+		if codec == "ac3" && channels >= 6 {
+			return "Dolby Digital 5.1"
+		}
+		// eac3 (Dolby Digital Plus)
+		if codec == "eac3" {
+			if channels >= 8 {
+				return "Dolby Digital 7.1"
+			}
+			if spatial == "DolbyAtmos" {
+				return "Dolby Atmos"
+			}
+			return "Dolby Digital 5.1"
+		}
+		// truehd
+		if codec == "truehd" {
+			if spatial == "DolbyAtmos" {
+				return "Dolby Atmos"
+			}
+			return "Dolby Digital 7.1"
+		}
+		// Mono
+		if channels <= 1 {
+			return "Mono 1.0"
+		}
+		// Stereo
+		if channels <= 2 {
+			return "Stereo 2.0"
+		}
+		// Default for multi-channel
+		if channels >= 6 {
+			return "Dolby Digital 5.1"
+		}
+		return "Stereo 2.0"
+	}
+	return ""
+}
+
 func syncData() error {
 	started := time.Now().UnixMilli()
 	count := 0
@@ -375,7 +460,7 @@ func syncData() error {
 		startIndex := 0
 		pageLimit := 500
 		for {
-			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags,BackdropImageTags,Video3DFormat&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
+			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags,BackdropImageTags,Video3DFormat,MediaStreams&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
 			if err != nil {
 				lastErr = err
 				break
@@ -496,6 +581,8 @@ func syncData() error {
 		if video3DFormat == "None" {
 			video3DFormat = ""
 		}
+		// determine audio format from MediaStreams
+		audioFormat := detectAudioFormat(item)
 		// calculate aspect ratio from width/height
 		aspectRatio := ""
 		if w, ok := item["Width"].(float64); ok && w > 0 {
@@ -518,8 +605,8 @@ func syncData() error {
 				aspectRatio = fmt.Sprintf("%.2f", best)
 			}
 		}
-		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,is_3d,video_3d_format,aspect_ratio,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, is3D, video3DFormat, aspectRatio, time.Now().UnixMilli())
+		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,is_3d,video_3d_format,aspect_ratio,audio_format,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, is3D, video3DFormat, aspectRatio, audioFormat, time.Now().UnixMilli())
 		count++
 		syncMu.Lock()
 		syncPercent = (i + 1) * 100 / total

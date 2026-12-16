@@ -31,6 +31,7 @@
       </div>
       <img id="rating" class="mpa-img" alt="" style="margin-left:auto" />
       <img id="aspectRatio" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem" alt="" />
+      <img id="audioFormat" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem" alt="" />
     </div>
     <div class="bar" id="barWrap"><div class="fill" id="fill"></div></div>
     <p id="time"></p>
@@ -73,6 +74,13 @@ async function refresh() {
       arEl.style.display = 'inline-block';
     } else {
       arEl.style.display = 'none';
+    }
+    const afEl = document.getElementById('audioFormat');
+    if (state.AudioFormat) {
+      afEl.src = 'images/Audio/' + state.AudioFormat + '.svg';
+      afEl.style.display = 'inline-block';
+    } else {
+      afEl.style.display = 'none';
     }
     const isPlaying = (state.DurationMs || 0) > 0;
     document.getElementById('barWrap').style.display = isPlaying ? 'block' : 'none';
