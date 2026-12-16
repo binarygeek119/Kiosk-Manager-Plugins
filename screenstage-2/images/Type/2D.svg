@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 10 274 116" width="274" height="116" role="img" aria-label="Presented in Digital 2D">
+  <text x="187" y="72" font-family="Times New Roman, Times, serif" font-weight="bold" font-size="76" fill="#fff" text-anchor="middle">2D</text>
+  <g stroke="#fff" stroke-width="2.5">
+    <line x1="147" y1="84" x2="227" y2="84"/>
+    <line x1="147" y1="89" x2="227" y2="89"/>
+  </g>
+  <text x="187" y="112" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="12.5" fill="#fff" text-anchor="middle" letter-spacing="2.5" textLength="250" lengthAdjust="spacingAndGlyphs">PRESENTED IN DIGITAL 2D</text>
+</svg>
