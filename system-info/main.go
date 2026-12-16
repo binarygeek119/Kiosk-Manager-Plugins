@@ -278,8 +278,10 @@ func main() {
 	server.Handle("api/info", "GET", func(r *http.Request, body any) (any, error) {
 		cacheMu.Lock()
 		defer cacheMu.Unlock()
-		// Return cached if less than 30 seconds old
-		if cachedInfo != nil && time.Since(cachedAt) < 30*time.Second {
+		// Force refresh if requested
+		forceRefresh := r.URL.Query().Get("refresh") == "1"
+		// Return cached if less than 30 seconds old and not forced
+		if !forceRefresh && cachedInfo != nil && time.Since(cachedAt) < 30*time.Second {
 			cachedInfo["last_updated"] = cachedAt.Format(time.RFC3339)
 			cachedInfo["cached"] = true
 			return cachedInfo, nil
