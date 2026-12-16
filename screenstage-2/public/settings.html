@@ -1,15 +1,175 @@
-<!doctype html><html><head><meta charset="utf-8"><title>ScreenStage 2 Settings</title><style>body{font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:24px}main{max-width:760px;margin:auto}section{background:#1e293b;padding:20px;margin:12px 0;border-radius:10px}input,button,select{padding:10px;margin:5px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px}label{display:block;margin:10px 0}button{cursor:pointer;background:#2563eb}</style></head><body><main><a href="/plugins" style="display:inline-flex;align-items:center;gap:.4rem;color:#94a3b8;text-decoration:none;margin-bottom:1rem;font-size:1rem">&larr; Back to Plugins</a><h1>ScreenStage 2 Settings</h1><section><label>Jellyfin URL <input id="url" placeholder="http://jellyfin:8096"></label><label>API Key <input id="key" type="password"></label><label>User ID <input id="user"></label><small style="display:block;color:#94a3b8;margin:-6px 0 10px">Find it in Jellyfin: Dashboard → Users → select your user → the ID shown in the browser URL (a long UUID), or in the user profile.</small><label>Playback usernames (comma-separated, optional) <input id="playbackUsers" placeholder="user1,user2"></label><label>Playback devices (comma-separated, optional) <input id="playbackDevices" placeholder="Living Room TV, Bedroom"></label><button onclick="loadLibraries()">Load Jellyfin Libraries</button><button onclick="testConnection()">Test Jellyfin Connection</button><h3 style="margin:12px 0 4px">Movie Libraries</h3><div id="movieLibs" style="margin:0 0 12px"></div><h3 style="margin:12px 0 4px">3D Movie Libraries</h3><div id="threeLibs" style="margin:0 0 12px"></div><button onclick="save()">Save Settings</button><button onclick="sync()">Sync Posters and Metadata</button><div id="syncProgress" style="margin-top:12px"><div style="background:#1e293b;border-radius:8px;overflow:hidden;height:12px"><div id="syncBar" style="height:100%;width:0%;background:#39d98a;transition:width .2s"></div></div><small id="syncMsg" style="color:#94a3b8"></small></div><pre id="status"></pre></section></main><script>let selectedMovies=[],selectedThree=[];
-async function init(){const s=await fetch('/plugins/screenstage-2/proxy/api/settings',{credentials:'same-origin'}).then(r=>r.json());url.value=s.jellyfinUrl||'';key.value=s.apiKey||'';user.value=s.userId||'';playbackUsers.value=s.playbackUsers||'';playbackDevices.value=s.playbackDevices||'';selectedMovies=Array.isArray(s.movieLibrary)?s.movieLibrary:(s.movieLibrary?[s.movieLibrary]:[]);selectedThree=Array.isArray(s.threeDLibrary)?s.threeDLibrary:(s.threeDLibrary?[s.threeDLibrary]:[])}
-async function save(){document.getElementById('status').textContent='Saving...';const ml=Array.from(document.querySelectorAll('#movieLibs input[type=checkbox]:checked')).map(c=>c.value);const tl=Array.from(document.querySelectorAll('#threeLibs input[type=checkbox]:checked')).map(c=>c.value);try{const r=await fetch('/plugins/screenstage-2/proxy/api/save-settings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value,movieLibrary:ml,threeDLibrary:tl,playbackUsers:playbackUsers.value,playbackDevices:playbackDevices.value})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();document.getElementById('status').textContent=d.message||'Saved'}catch(e){document.getElementById('status').textContent='Save failed: '+e}}
+<!doctype html><html><head><meta charset="utf-8"><title>ScreenStage 2 Settings</title><style>
+body{font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:24px;margin:0}
+main{max-width:820px;margin:auto}
+.back{display:inline-flex;align-items:center;gap:.4rem;color:#94a3b8;text-decoration:none;margin-bottom:1rem;font-size:1rem}
+.tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0;border-bottom:1px solid #334155;padding-bottom:.5rem}
+.tab{padding:8px 16px;border-radius:6px;cursor:pointer;background:#1e293b;color:#94a3b8;border:1px solid #334155;font-size:.95rem}
+.tab.active{background:#2563eb;color:#fff;border-color:#2563eb}
+.tab:hover:not(.active){background:#334155;color:#e2e8f0}
+.panel{display:none;background:#1e293b;padding:20px;margin:12px 0;border-radius:10px}
+.panel.active{display:block}
+label{display:block;margin:10px 0}
+input,button,select{padding:10px;margin:5px;background:#0f172a;color:#fff;border:1px solid #475569;border-radius:5px}
+button{cursor:pointer;background:#2563eb;border:0}
+button.secondary{background:#475569}
+button:disabled{opacity:.5;cursor:not-allowed}
+.small{display:block;color:#94a3b8;margin:-6px 0 10px;font-size:.85rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:8px 0}
+.provider{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px;margin:8px 0;cursor:pointer}
+.provider.active{border-color:#2563eb;background:#1e3a5f}
+.provider h3{margin:0 0 4px;color:#93c5fd}
+.provider p{margin:0;color:#94a3b8;font-size:.85rem}
+.provider.disabled{opacity:.5;cursor:not-allowed}
+h3{margin:12px 0 4px}
+pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:200px}
+#syncProgress{margin-top:12px}
+#syncBarWrap{background:#1e293b;border-radius:8px;overflow:hidden;height:12px}
+#syncBar{height:100%;width:0%;background:#39d98a;transition:width .2s}
+#syncMsg{color:#94a3b8;font-size:.85rem}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid #334155}
+.toggle-row span{flex:1}
+.switch{position:relative;display:inline-block;width:42px;height:22px}
+.switch input{opacity:0;width:0;height:0;margin:0}
+.slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#475569;transition:.2s;border-radius:22px}
+.knob{position:absolute;content:"";height:16px;width:16px;left:3px;bottom:3px;background:#fff;transition:.2s;border-radius:50%}
+.switch input:checked + .slider{background:#2563eb}
+.switch input:checked + .slider .knob{transform:translateX(20px)}
+.placeholder{text-align:center;padding:3rem;color:#94a3b8;font-style:italic}
+</style></head><body><main>
+<a href="/plugins" class="back">&larr; Back to Plugins</a>
+<h1>ScreenStage 2 Settings</h1>
+<div class="tabs">
+  <button class="tab active" data-tab="media">Media Server</button>
+  <button class="tab" data-tab="coming">Coming Soon</button>
+  <button class="tab" data-tab="showing">Now Showing</button>
+  <button class="tab" data-tab="playing">Now Playing</button>
+  <button class="tab" data-tab="showtimes">Showtimes</button>
+</div>
+
+<!-- Media Server Tab -->
+<div class="panel active" id="tab-media">
+  <section>
+    <h2 style="margin-top:0">Media Server Provider</h2>
+    <div class="provider active" data-provider="jellyfin">
+      <h3>Jellyfin</h3>
+      <p>Open-source media server. Fully supported.</p>
+    </div>
+    <div class="provider disabled" data-provider="plex">
+      <h3>Plex</h3>
+      <p>Coming soon</p>
+    </div>
+    <div class="provider disabled" data-provider="emby">
+      <h3>Emby</h3>
+      <p>Coming soon</p>
+    </div>
+    <div class="provider disabled" data-provider="kodi">
+      <h3>Kodi</h3>
+      <p>Coming soon</p>
+    </div>
+
+    <h2>Jellyfin Connection</h2>
+    <label>Jellyfin URL <input id="url" placeholder="http://jellyfin:8096"></label>
+    <label>API Key <input id="key" type="password"></label>
+    <label>User ID <input id="user"></label>
+    <small class="small">Find it in Jellyfin: Dashboard → Users → select your user → the ID shown in the browser URL (a long UUID), or in the user profile.</small>
+    <div class="row">
+      <button onclick="testConnection()">Test Jellyfin Connection</button>
+      <button onclick="loadLibraries()" class="secondary">Load Jellyfin Libraries</button>
+    </div>
+    <pre id="status"></pre>
+  </section>
+</div>
+
+<!-- Coming Soon Tab -->
+<div class="panel" id="tab-coming">
+  <section>
+    <h2 style="margin-top:0">Coming Soon</h2>
+    <p class="placeholder">Features coming soon. Stay tuned!</p>
+  </section>
+</div>
+
+<!-- Now Showing Tab -->
+<div class="panel" id="tab-showing">
+  <section>
+    <h2 style="margin-top:0">Now Showing</h2>
+    <p style="color:#94a3b8;font-size:.9rem">Configure which libraries are displayed as posters on the kiosk screens.</p>
+    <h3>Movie Libraries</h3>
+    <div id="movieLibs" style="margin:0 0 12px"></div>
+    <h3>3D Movie Libraries</h3>
+    <div id="threeLibs" style="margin:0 0 12px"></div>
+    <div class="row">
+      <button onclick="save()">Save Settings</button>
+      <button onclick="sync()" class="secondary">Sync Posters and Metadata</button>
+    </div>
+    <div id="syncProgress" style="margin-top:12px">
+      <div id="syncBarWrap"><div id="syncBar" style="height:100%;width:0%;background:#39d98a;transition:width .2s"></div></div>
+      <small id="syncMsg" style="color:#94a3b8"></small>
+    </div>
+  </section>
+</div>
+
+<!-- Now Playing Tab -->
+<div class="panel" id="tab-playing">
+  <section>
+    <h2 style="margin-top:0">Now Playing</h2>
+    <p style="color:#94a3b8;font-size:.9rem">Configure how currently playing items are displayed on the kiosk.</p>
+    <label>Playback usernames (comma-separated, optional) <input id="playbackUsers" placeholder="user1,user2"></label>
+    <label>Playback devices (comma-separated, optional) <input id="playbackDevices" placeholder="Living Room TV, Bedroom"></label>
+    <div class="row">
+      <button onclick="save()">Save Settings</button>
+    </div>
+    <pre id="status2"></pre>
+  </section>
+</div>
+
+<!-- Showtimes Tab -->
+<div class="panel" id="tab-showtimes">
+  <section>
+    <h2 style="margin-top:0">Showtimes</h2>
+    <p class="placeholder">Showtime scheduling coming soon.</p>
+  </section>
+</div>
+
+<script>
+let selectedMovies=[],selectedThree=[];
+
+// Tab switching
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    location.hash = btn.dataset.tab;
+  });
+});
+// Restore tab from hash
+const hash = location.hash.replace('#','');
+if (hash && document.getElementById('tab-' + hash)) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === hash));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + hash));
+}
+
+async function init(){
+  const s=await fetch('/plugins/screenstage-2/proxy/api/settings',{credentials:'same-origin'}).then(r=>r.json());
+  url.value=s.jellyfinUrl||'';
+  key.value=s.apiKey||'';
+  user.value=s.userId||'';
+  playbackUsers.value=s.playbackUsers||'';
+  playbackDevices.value=s.playbackDevices||'';
+  selectedMovies=Array.isArray(s.movieLibrary)?s.movieLibrary:(s.movieLibrary?[s.movieLibrary]:[]);
+  selectedThree=Array.isArray(s.threeDLibrary)?s.threeDLibrary:(s.threeDLibrary?[s.threeDLibrary]:[]);
+}
+async function save(){document.getElementById('status').textContent='Saving...';const ml=Array.from(document.querySelectorAll('#movieLibs input[type=checkbox]:checked')).map(c=>c.value);const tl=Array.from(document.querySelectorAll('#threeLibs input[type=checkbox]:checked')).map(c=>c.value);try{const r=await fetch('/plugins/screenstage-2/proxy/api/save-settings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value,movieLibrary:ml,threeDLibrary:tl,playbackUsers:playbackUsers.value,playbackDevices:playbackDevices.value})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();document.getElementById('status').textContent=d.message||'Saved';document.getElementById('status2').textContent=d.message||'Saved'}catch(e){document.getElementById('status').textContent='Save failed: '+e;document.getElementById('status2').textContent='Save failed: '+e}}
 async function loadLibraries(){document.getElementById('status').textContent='Loading libraries...';try{const r=await fetch('/plugins/screenstage-2/proxy/api/libraries',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();const movieBox=document.getElementById('movieLibs');const threeBox=document.getElementById('threeLibs');movieBox.innerHTML='';threeBox.innerHTML='';
 (d.libraries||[]).forEach(x=>{
   const mkSwitch=(box,checked)=>{
-    const row=document.createElement('div');row.style='display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid #334155';
+    const row=document.createElement('div');row.className='toggle-row';
     const name=document.createElement('span');name.textContent=x.name;row.appendChild(name);
-    const label=document.createElement('label');label.style='position:relative;display:inline-block;width:42px;height:22px';
-    const input=document.createElement('input');input.type='checkbox';input.value=x.id;input.checked=checked;input.style='opacity:0;width:0;height:0';
-    const slider=document.createElement('span');slider.style='position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#475569;transition:.2s;border-radius:22px';
-    const knob=document.createElement('span');knob.style='position:absolute;content:"";height:16px;width:16px;left:3px;bottom:3px;background:#fff;transition:.2s;border-radius:50%';
+    const label=document.createElement('label');label.className='switch';
+    const input=document.createElement('input');input.type='checkbox';input.value=x.id;input.checked=checked;
+    const slider=document.createElement('span');slider.className='slider';
+    const knob=document.createElement('span');knob.className='knob';
     if(checked){slider.style.background='#2563eb';knob.style.transform='translateX(20px)'}
     input.addEventListener('change',()=>{if(input.checked){slider.style.background='#2563eb';knob.style.transform='translateX(20px)'}else{slider.style.background='#475569';knob.style.transform='translateX(0)'}})
     slider.appendChild(knob);label.appendChild(input);label.appendChild(slider);row.appendChild(label);box.appendChild(row);
