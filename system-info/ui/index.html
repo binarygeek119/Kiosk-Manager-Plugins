@@ -88,7 +88,7 @@ code { color: #93c5fd; }
 <script>
 async function load() {
   try {
-    const res = await fetch('/plugins/system-info/proxy/info');
+    const res = await fetch('/plugins/system-info/proxy/api/info');
     const data = await res.json();
     if (!data.ok) throw new Error(data.error?.msg || 'failed');
     const d = data.result;
