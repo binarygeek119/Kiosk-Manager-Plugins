@@ -833,6 +833,15 @@ func spawnDisplay(screen string, c Config) {
 			}
 		}
 		identity := getSetting("playbackIdentityMode", "none")
+		rotation := "normal"
+		if v := getSetting("rotations", ""); v != "" {
+			var rotations map[string]string
+			if err := json.Unmarshal([]byte(v), &rotations); err == nil {
+				if r, ok := rotations[screen]; ok && r != "" {
+					rotation = r
+				}
+			}
+		}
 		args := []string{
 			"--config-dir=" + dataDir,
 			"--screen=" + screen,
@@ -842,7 +851,7 @@ func spawnDisplay(screen string, c Config) {
 			"--y=" + strconv.Itoa(y),
 			"--width=" + strconv.Itoa(w),
 			"--height=" + strconv.Itoa(h),
-			"--rotation=normal",
+			"--rotation=" + rotation,
 		}
 		display := getEnv("DISPLAY", ":0")
 		auth := findXAuthority()
