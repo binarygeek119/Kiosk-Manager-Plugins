@@ -26,6 +26,7 @@ code { color: #93c5fd; }
 <body>
 <main>
 <h1>System Information</h1>
+<p id="last-updated" style="color:#94a3b8;font-size:.85rem"></p>
 <div id="loading" class="loading">Loading system info...</div>
 <div id="content" style="display:none">
 
@@ -94,6 +95,10 @@ async function load() {
     const d = data.result;
     document.getElementById('loading').style.display = 'none';
     document.getElementById('content').style.display = 'block';
+    if (d.last_updated) {
+      const dt = new Date(d.last_updated);
+      document.getElementById('last-updated').textContent = 'Last updated: ' + dt.toLocaleTimeString() + (d.cached ? ' (cached)' : '');
+    }
 
     document.getElementById('hostname').textContent = d.hostname || '-';
     document.getElementById('osarch').textContent = (d.os||'-') + ' / ' + (d.arch||'-');

@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -268,9 +269,27 @@ func main() {
 	plugin := &systemInfoPlugin{}
 	plugin.OnLoad(ctx)
 
+	// cache for system info
+	var cachedInfo map[string]any
+	var cachedAt time.Time
+	var cacheMu sync.Mutex
+
 	server := sdk.Handshake(&manifest, port, token)
 	server.Handle("api/info", "GET", func(r *http.Request, body any) (any, error) {
-		return getSystemInfo(), nil
+		cacheMu.Lock()
+		defer cacheMu.Unlock()
+		// Return cached if less than 30 seconds old
+		if cachedInfo != nil && time.Since(cachedAt) < 30*time.Second {
+			cachedInfo["last_updated"] = cachedAt.Format(time.RFC3339)
+			cachedInfo["cached"] = true
+			return cachedInfo, nil
+		}
+		info := getSystemInfo()
+		info["last_updated"] = time.Now().Format(time.RFC3339)
+		info["cached"] = false
+		cachedInfo = info
+		cachedAt = time.Now()
+		return info, nil
 	})
 
 	select {}
