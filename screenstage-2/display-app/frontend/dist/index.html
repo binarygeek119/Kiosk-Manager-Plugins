@@ -32,6 +32,7 @@
       <img id="rating" class="mpa-img" alt="" style="margin-left:auto" />
       <img id="aspectRatio" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem" alt="" />
       <img id="audioFormat" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem" alt="" />
+      <img id="mediaType" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem" alt="" />
     </div>
     <div class="bar" id="barWrap"><div class="fill" id="fill"></div></div>
     <p id="time"></p>
@@ -82,6 +83,14 @@ async function refresh() {
     } else {
       afEl.style.display = 'none';
     }
+    const mtEl = document.getElementById('mediaType');
+    const mt = (state.MediaType || 'Movie').toUpperCase().replace(/[^A-Z]/g,'');
+    if (mt === 'SERIES' || mt === 'TVSHOW' || mt === 'EPISODE') {
+      mtEl.src = 'images/Type/TV_SHOW.svg';
+    } else {
+      mtEl.src = 'images/Type/MOVIE.svg';
+    }
+    mtEl.style.display = 'inline-block';
     const isPlaying = (state.DurationMs || 0) > 0;
     document.getElementById('barWrap').style.display = isPlaying ? 'block' : 'none';
     document.getElementById('time').style.display = isPlaying ? 'block' : 'none';

@@ -90,7 +90,7 @@ func main() {
 	defer metadataDB.Close()
 	metadataDB.Exec("PRAGMA journal_mode=WAL")
 	metadataDB.Exec("PRAGMA busy_timeout=5000")
-	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, aspect_ratio TEXT, audio_format TEXT, last_synced INTEGER NOT NULL);
+	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, aspect_ratio TEXT, audio_format TEXT, media_type TEXT, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, user_name TEXT, device_name TEXT, client TEXT, started_at INTEGER, duration INTEGER, is_paused INTEGER, is_transcoding INTEGER, play_method TEXT);`
@@ -107,6 +107,8 @@ CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, u
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN aspect_ratio TEXT")
 	// migrate: add audio_format column if missing
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN audio_format TEXT")
+	// migrate: add media_type column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN media_type TEXT")
 
 	// settings database (ScreenStage.db) with per-service tables
 	settingsDB, err = sql.Open("sqlite", filepath.Join(dataDir, "ScreenStage.db"))
@@ -333,20 +335,36 @@ func detectAudioFormat(item map[string]any) string {
 	if !ok {
 		return ""
 	}
+	// find default audio stream first
+	var defaultStream map[string]any
+	var firstAudio map[string]any
 	for _, s := range streams {
 		sm, ok := s.(map[string]any)
 		if !ok || sm["Type"] != "Audio" {
 			continue
 		}
-		if isDefault, _ := sm["IsDefault"].(bool); !isDefault {
-			// still use first audio stream if no default found
+		if firstAudio == nil {
+			firstAudio = sm
 		}
-		codec, _ := sm["Codec"].(string)
-		codec = strings.ToLower(codec)
-		channels, _ := sm["Channels"].(float64)
-		spatial, _ := sm["AudioSpatialFormat"].(string)
-		profile, _ := sm["Profile"].(string)
-		profile = strings.ToLower(profile)
+		if isDefault, _ := sm["IsDefault"].(bool); isDefault {
+			defaultStream = sm
+			break
+		}
+	}
+	sm := defaultStream
+	if sm == nil {
+		sm = firstAudio
+	}
+	if sm == nil {
+		return ""
+	}
+	codec, _ := sm["Codec"].(string)
+	codec = strings.ToLower(codec)
+	channels, _ := sm["Channels"].(float64)
+	spatial, _ := sm["AudioSpatialFormat"].(string)
+	profile, _ := sm["Profile"].(string)
+	profile = strings.ToLower(profile)
+	title, _ := sm["DisplayTitle"].(string)
 
 		// Dolby Atmos
 		if spatial == "DolbyAtmos" {
@@ -357,7 +375,6 @@ func detectAudioFormat(item map[string]any) string {
 			return "DTS_X"
 		}
 		// Auro-3D (check profile or title)
-		title, _ := sm["DisplayTitle"].(string)
 		if strings.Contains(strings.ToLower(title), "auro") {
 			return "Auro-3D"
 		}
@@ -407,8 +424,6 @@ func detectAudioFormat(item map[string]any) string {
 			return "Dolby Digital 5.1"
 		}
 		return "Stereo 2.0"
-	}
-	return ""
 }
 
 func syncData() error {
@@ -458,9 +473,9 @@ func syncData() error {
 		syncMessage = "Fetching library " + lib.id + "..."
 		syncMu.Unlock()
 		startIndex := 0
-		pageLimit := 500
+		pageLimit := 50
 		for {
-			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags,BackdropImageTags,Video3DFormat,MediaStreams&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
+			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags,BackdropImageTags,Video3DFormat&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
 			if err != nil {
 				lastErr = err
 				break
@@ -581,8 +596,34 @@ func syncData() error {
 		if video3DFormat == "None" {
 			video3DFormat = ""
 		}
-		// determine audio format from MediaStreams
-		audioFormat := detectAudioFormat(item)
+		// fetch MediaStreams via PlaybackInfo for audio format
+		audioFormat := ""
+		if b2, err := httpGet(fmt.Sprintf("/Items/%s/PlaybackInfo?UserId=%s", id, c.UserID)); err == nil {
+			var info map[string]any
+			if json.Unmarshal(b2, &info) == nil {
+				if sources, ok := info["MediaSources"].([]any); ok && len(sources) > 0 {
+					if sm, ok := sources[0].(map[string]any); ok {
+						if streams, ok := sm["MediaStreams"].([]any); ok {
+							item2 := map[string]any{"MediaStreams": streams}
+							audioFormat = detectAudioFormat(item2)
+							if audioFormat == "" {
+								log.Printf("detectAudioFormat returned empty for %s", id)
+							}
+						} else {
+							log.Printf("no MediaStreams for %s", id)
+						}
+					} else {
+						log.Printf("MediaSources[0] not map for %s", id)
+					}
+				} else {
+					log.Printf("no MediaSources for %s", id)
+				}
+			} else {
+				log.Printf("json unmarshal failed for %s: %v", id, err)
+			}
+		} else {
+			log.Printf("httpGet PlaybackInfo failed for %s: %v", id, err)
+		}
 		// calculate aspect ratio from width/height
 		aspectRatio := ""
 		if w, ok := item["Width"].(float64); ok && w > 0 {
@@ -605,8 +646,12 @@ func syncData() error {
 				aspectRatio = fmt.Sprintf("%.2f", best)
 			}
 		}
-		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,is_3d,video_3d_format,aspect_ratio,audio_format,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, is3D, video3DFormat, aspectRatio, audioFormat, time.Now().UnixMilli())
+		mediaType, _ := item["Type"].(string)
+		if mediaType == "" {
+			mediaType = "Movie"
+		}
+		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,is_3d,video_3d_format,aspect_ratio,audio_format,media_type,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, is3D, video3DFormat, aspectRatio, audioFormat, mediaType, time.Now().UnixMilli())
 		count++
 		syncMu.Lock()
 		syncPercent = (i + 1) * 100 / total
