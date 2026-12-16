@@ -752,7 +752,7 @@ func displayGeometry(screen string) (int, int, int, int) {
 	if err != nil {
 		return 0, 0, 1920, 1080
 	}
-	re := regexp.MustCompile(`(?m)` + regexp.QuoteMeta(screen) + ` connected (?:primary )?(\\d+)x(\\d+)\\+(\\d+)\\+(\\d+)`)
+	re := regexp.MustCompile(`(?m)` + regexp.QuoteMeta(screen) + ` connected (?:primary )?(\d+)x(\d+)\+(\d+)\+(\d+)`)
 	m := re.FindStringSubmatch(string(out))
 	if len(m) == 5 {
 		w, _ := strconv.Atoi(m[1])
@@ -863,6 +863,31 @@ func spawnDisplay(screen string, c Config) {
 			log.Println("spawn display failed:", err)
 		} else {
 			log.Println("spawned display for", screen)
+			// Use xdotool to position window since Wails WindowSetPosition is unreliable
+			go func(s string, px, py int) {
+				log.Printf("goroutine started: s=%s px=%d py=%d", s, px, py)
+				time.Sleep(5 * time.Second)
+				xdotool := exec.Command("/usr/bin/xdotool", "search", "--name", "ScreenStage 2 - "+s)
+				xdotool.Env = append(os.Environ(), "DISPLAY="+display, "XAUTHORITY="+auth)
+				out, err := xdotool.Output()
+				if err != nil {
+					log.Printf("xdotool search error: %v", err)
+					return
+				}
+				for _, line := range strings.Split(string(out), "\n") {
+					line = strings.TrimSpace(line)
+					if line == "" {
+						continue
+					}
+					moveCmd := exec.Command("/usr/bin/xdotool", "windowmove", line, strconv.Itoa(px), strconv.Itoa(py))
+					moveCmd.Env = append(os.Environ(), "DISPLAY="+display, "XAUTHORITY="+auth)
+					if err := moveCmd.Run(); err != nil {
+						log.Printf("xdotool move failed: %v", err)
+					} else {
+						log.Printf("xdotool moved %s to %d,%d", line, px, py)
+					}
+				}
+			}(screen, x, y)
 		}
 }
 

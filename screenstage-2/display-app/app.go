@@ -95,9 +95,6 @@ func (a *App) GetState() DisplayState {
 		deviceName = ""
 	}
 
-	a.mu.Lock()
-	a.idleMovieID = ""
-	a.mu.Unlock()
 	state.HasItem = true
 	state.Title = title
 	state.Tagline = tagline
