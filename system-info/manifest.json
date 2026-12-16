@@ -6,7 +6,7 @@
     "page": "ui/index.html",
     "entry": "ui/index.html"
   },
-  "entry": "example-system-info",
+  "entry": "system-info",
   "api": {
     "base": "/api",
     "routes": [
@@ -19,6 +19,6 @@
   "caps": [],
   "req_km": "1.5.8",
   "commands": {
-    "entry": "example-system-info"
+    "entry": "system-info"
   }
 }
