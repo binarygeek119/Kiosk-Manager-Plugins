@@ -1,17 +1,23 @@
 package main
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"golang.org/x/image/draw"
+
 	_ "modernc.org/sqlite"
+	_ "image/jpeg"
 )
 
 type DisplayState struct {
@@ -55,6 +61,7 @@ func (a *App) GetState() DisplayState {
 		return state
 	}
 	defer db.Close()
+	db.Exec("PRAGMA busy_timeout=5000")
 
 	var id, libType, title, tagline, actorsJSON, studio, rating string
 	var startedAt, durationMs int64
@@ -130,7 +137,45 @@ func (a *App) GetState() DisplayState {
 
 	posterPath := filepath.Join(a.configDir, "posters", libType, id+".jpg")
 	if data, err := os.ReadFile(posterPath); err == nil {
-		state.Poster = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
+		// Resize poster to fit display (max 480x640) to reduce data URL size
+		img, _, err := image.Decode(bytes.NewReader(data))
+		if err == nil {
+			bounds := img.Bounds()
+			srcW, srcH := bounds.Dx(), bounds.Dy()
+			// Calculate scale to fit within 480x640
+			scaleW := float64(480) / float64(srcW)
+			scaleH := float64(640) / float64(srcH)
+			scale := scaleW
+			if scaleH < scale {
+				scale = scaleH
+			}
+			if scale > 1 {
+				scale = 1 // Don't upscale
+			}
+			dstW := int(float64(srcW) * scale)
+			dstH := int(float64(srcH) * scale)
+			if dstW < 1 {
+				dstW = 1
+			}
+			if dstH < 1 {
+				dstH = 1
+			}
+			dst := image.NewRGBA(image.Rect(0, 0, dstW, dstH))
+			draw.CatmullRom.Scale(dst, dst.Bounds(), img, bounds, draw.Over, nil)
+			var buf bytes.Buffer
+			if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: 80}); err == nil {
+				state.Poster = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
+				// poster resized successfully
+			} else {
+				state.Poster = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
+				_ = err
+			}
+		} else {
+			state.Poster = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
+			_ = err
+		}
+	} else {
+		_ = err
 	}
 	return state
 }
