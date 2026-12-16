@@ -79,6 +79,10 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
       <button onclick="sync()" class="secondary">Sync Posters and Metadata</button>
     </div>
     <pre id="status"></pre>
+    <div id="syncProgress" style="margin-top:12px">
+      <div id="syncBarWrap"><div id="syncBar" style="height:100%;width:0%;background:#39d98a;transition:width .2s"></div></div>
+      <small id="syncMsg" style="color:#94a3b8"></small>
+    </div>
 
     <h2>Movie Libraries</h2>
     <div id="movieLibs" style="margin:0 0 12px"></div>
@@ -105,10 +109,6 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
     <p style="color:#94a3b8;font-size:.9rem">Configure which libraries are displayed as posters on the kiosk screens.</p>
     <div class="row">
       <button onclick="save()">Save Settings</button>
-    </div>
-    <div id="syncProgress" style="margin-top:12px">
-      <div id="syncBarWrap"><div id="syncBar" style="height:100%;width:0%;background:#39d98a;transition:width .2s"></div></div>
-      <small id="syncMsg" style="color:#94a3b8"></small>
     </div>
   </section>
 </div>
