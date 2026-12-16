@@ -29,7 +29,7 @@
       <p id="studio"></p>
       <img id="rating" class="mpa-img" alt="" />
     </div>
-    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="bar" id="barWrap"><div class="fill" id="fill"></div></div>
     <p id="time"></p>
     <p id="identity" style="font-size:clamp(12px,1.4vw,20px);color:#94a3b8"></p>
   </section>
@@ -62,8 +62,13 @@ async function refresh() {
     } else {
       ratingEl.style.display = 'inline-block';
     }
-    document.getElementById('fill').style.width = (state.Progress || 0) + '%';
-    document.getElementById('time').textContent = state.TimeText || '';
+    const isPlaying = (state.DurationMs || 0) > 0;
+    document.getElementById('barWrap').style.display = isPlaying ? 'block' : 'none';
+    document.getElementById('time').style.display = isPlaying ? 'block' : 'none';
+    if (isPlaying) {
+      document.getElementById('fill').style.width = (state.Progress || 0) + '%';
+      document.getElementById('time').textContent = state.TimeText || '';
+    }
     if (state.Poster) {
       document.getElementById('poster').style.backgroundImage = "url('" + state.Poster + "')";
     }
