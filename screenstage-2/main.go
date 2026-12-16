@@ -475,7 +475,7 @@ func syncData() error {
 		startIndex := 0
 		pageLimit := 50
 		for {
-			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags,BackdropImageTags,Video3DFormat&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
+			b, err := httpGet(fmt.Sprintf("/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie&Fields=Overview,People,Studios,OfficialRating,RunTimeTicks,Taglines,ProductionYear,ImageTags,BackdropImageTags,Video3DFormat,Width,Height&Limit=%d&StartIndex=%d", c.UserID, lib.id, pageLimit, startIndex))
 			if err != nil {
 				lastErr = err
 				break
