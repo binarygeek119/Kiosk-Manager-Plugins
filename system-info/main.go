@@ -13,7 +13,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"example-system-info/sdk"
+	"system-info/sdk"
 )
 
 var (
@@ -259,7 +259,7 @@ func main() {
 		d.Get("init")
 	}
 
-	ctx := sdk.Context{Name: "example-system-info", DataDirectory: sdk.ConfigDirectory(), ConfigDirectory: sdk.ConfigDirectory(), Manifest: &manifest}
+	ctx := sdk.Context{Name: "system-info", DataDirectory: sdk.ConfigDirectory(), ConfigDirectory: sdk.ConfigDirectory(), Manifest: &manifest}
 	plugin := &systemInfoPlugin{}
 	plugin.OnLoad(ctx)
 

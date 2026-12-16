@@ -1,4 +1,4 @@
-module example-system-info
+module system-info
 
 go 1.23
 
