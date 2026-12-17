@@ -38,14 +38,20 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 60px;
+    flex: 0 0 auto;
+    max-height: 25vh;
+    overflow: hidden;
   }
   .title-row h1{
     margin: 0;
     text-align: center;
   }
   .title-row img{
-    max-height: 80px;
+    max-height: 100%;
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
     margin: 0 1rem;
   }
   
@@ -103,8 +109,8 @@
   <section class="info" style="position:relative;z-index:1">
     <!-- Green: Title/logo/clearart at top -->
     <div class="title-row">
-      <img id="logo" style="max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;display:none" alt="" />
-      <img id="clearart" style="max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;display:none" alt="" />
+      <img id="logo" style="display:none" alt="" />
+      <img id="clearart" style="display:none" alt="" />
       <h1 id="title"></h1>
       <p id="year" style="display:none;font-size:clamp(12px,1.6vw,24px);color:#94a3b8;margin:.1em 0"></p>
     </div>
