@@ -21,21 +21,22 @@ import (
 )
 
 type DisplayState struct {
-	Title       string `json:"Title"`
-	Tagline     string `json:"Tagline"`
-	Actors      string `json:"Actors"`
-	Studio      string `json:"Studio"`
-	Rating      string `json:"Rating"`
-	Progress    int    `json:"Progress"`
-	TimeText    string `json:"TimeText"`
-	Poster      string `json:"Poster"`
-	Backdrop    string `json:"Backdrop"`
-	Is3D        bool   `json:"Is3D"`
-	Has2D       bool   `json:"Has2D"`
-	Has3D       bool   `json:"Has3D"`
-	AspectRatio string `json:"AspectRatio"`
-	AudioFormat string `json:"AudioFormat"`
-	MediaType   string `json:"MediaType"`
+	Title           string  `json:"Title"`
+	Tagline         string  `json:"Tagline"`
+	Actors          string  `json:"Actors"`
+	Studio          string  `json:"Studio"`
+	Rating          string  `json:"Rating"`
+	CommunityRating float64 `json:"CommunityRating"`
+	Progress        int     `json:"Progress"`
+	TimeText        string  `json:"TimeText"`
+	Poster          string  `json:"Poster"`
+	Backdrop        string  `json:"Backdrop"`
+	Is3D            bool    `json:"Is3D"`
+	Has2D           bool    `json:"Has2D"`
+	Has3D           bool    `json:"Has3D"`
+	AspectRatio     string  `json:"AspectRatio"`
+	AudioFormat     string  `json:"AudioFormat"`
+	MediaType       string  `json:"MediaType"`
 	Rotation    string `json:"Rotation"`
 	HasItem     bool   `json:"HasItem"`
 	UserName    string `json:"UserName"`
@@ -79,8 +80,9 @@ func (a *App) GetState() DisplayState {
 	var audioFormat string
 	var mediaType string
 	var has2D, has3D int
-	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name, m.backdrop_path, m.is_3d, m.aspect_ratio, m.audio_format, m.media_type, m.has_2d, m.has_3d FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
-	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D); err != nil {
+	var communityRating float64
+	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name, m.backdrop_path, m.is_3d, m.aspect_ratio, m.audio_format, m.media_type, m.has_2d, m.has_3d, m.community_rating FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
+	if err := row.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating); err != nil {
 		// nothing playing: rotate a random cached movie every 60s
 		a.mu.Lock()
 		if a.idleMovieID == "" || time.Since(a.idleLast) >= 60*time.Second {
@@ -88,9 +90,9 @@ func (a *App) GetState() DisplayState {
 			if assign == "" {
 				assign = "movies"
 			}
-			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
+			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
 			var rt int64
-			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D); err != nil {
+			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating); err != nil {
 				a.mu.Unlock()
 				return state
 			}
@@ -100,9 +102,9 @@ func (a *App) GetState() DisplayState {
 			durationMs = 0
 		} else {
 			// reload the same movie
-			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d FROM movies WHERE id=?`, a.idleMovieID)
+			row2 := db.QueryRow(`SELECT id, library_type, title, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating FROM movies WHERE id=?`, a.idleMovieID)
 			var rt int64
-			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D); err != nil {
+			if err := row2.Scan(&id, &libType, &title, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating); err != nil {
 				a.idleMovieID = ""
 				a.mu.Unlock()
 				return state
@@ -122,6 +124,7 @@ func (a *App) GetState() DisplayState {
 	state.AspectRatio = aspectRatio
 	state.AudioFormat = audioFormat
 	state.MediaType = mediaType
+	state.CommunityRating = communityRating
 	state.Title = title
 	state.Tagline = tagline
 	state.Studio = studio
