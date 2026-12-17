@@ -59,30 +59,51 @@ async function refresh() {
     }
     document.getElementById('empty').style.display='none';
     document.getElementById('main').style.display='grid';
+    const showIcons = state.ShowIcons !== false;
+    // Icons visibility
+    document.getElementById('rating').style.display = (showIcons && state.Rating) ? 'inline-block' : 'none';
+    document.getElementById('aspectRatio').style.display = (showIcons && state.AspectRatio) ? 'inline-block' : 'none';
+    document.getElementById('audioFormat').style.display = (showIcons && state.AudioFormat) ? 'inline-block' : 'none';
+    document.getElementById('mediaType').style.display = (showIcons && state.MediaType) ? 'inline-block' : 'none';
+    document.getElementById('type3d').style.display = showIcons ? 'inline-block' : 'none';
+    document.getElementById('type3d2').style.display = 'none';
+    // Text mode: text/logo/clearart
     const logoEl = document.getElementById('logo');
     const clearartEl = document.getElementById('clearart');
     const titleEl = document.getElementById('title');
-    if (state.Logo) {
-      logoEl.src = state.Logo;
-      logoEl.style.display = 'block';
-      titleEl.style.display = 'none';
+    const textMode = state.TextMode || 'text';
+    if (textMode === 'logo' && state.Logo) {
+      logoEl.src = state.Logo; logoEl.style.display = 'block'; titleEl.style.display = 'none';
+    } else if (textMode === 'clearart' && state.ClearArt) {
+      clearartEl.src = state.ClearArt; clearartEl.style.display = 'block'; titleEl.style.display = 'none'; logoEl.style.display = 'none';
     } else {
-      logoEl.style.display = 'none';
-      titleEl.style.display = 'block';
+      logoEl.style.display = 'none'; clearartEl.style.display = 'none'; titleEl.style.display = 'block';
       titleEl.textContent = state.Title || '';
     }
-    if (state.ClearArt) {
-      clearartEl.src = state.ClearArt;
-      clearartEl.style.display = 'block';
+    // Tagline & Plot
+    const taglineEl = document.getElementById('tagline');
+    const showTagline = state.ShowTagline !== false;
+    const showPlot = state.ShowPlot === true;
+    const showBoth = state.ShowBoth === true;
+    if (showBoth && state.Tagline && state.Tagline !== (state.Title||'')) {
+      taglineEl.textContent = state.Tagline;
+      taglineEl.style.display = 'block';
+    } else if (showTagline) {
+      taglineEl.textContent = state.Tagline || '';
+      taglineEl.style.display = 'block';
+    } else if (showPlot) {
+      taglineEl.textContent = state.Tagline || '';
+      taglineEl.style.display = 'block';
     } else {
-      clearartEl.style.display = 'none';
+      taglineEl.style.display = 'none';
     }
-    document.getElementById('tagline').textContent = state.Tagline || '';
-    document.getElementById('actors').textContent = 'Actors: ' + (state.Actors || '');
+    // Actors
+    document.getElementById('actors').textContent = state.ShowActorNames ? ('Actors: ' + (state.Actors || '')) : '';
+    document.getElementById('actors').style.display = state.ShowActorNames ? 'block' : 'none';
     document.getElementById('studio').textContent = 'Studio: ' + (state.Studio || '');
     // Actor bubbles
     const bubblesEl = document.getElementById('actorBubbles');
-    if (state.ActorImages) {
+    if (state.ShowActorBubbles && state.ActorImages) {
       try {
         const actors = JSON.parse(state.ActorImages);
         const names = (state.Actors || '').split(', ');
@@ -99,11 +120,41 @@ async function refresh() {
     }
     const typeEl = document.getElementById('type3d');
     const typeEl2 = document.getElementById('type3d2');
-    if (state.Has2D && state.Has3D) {
+    const bothAvailable = state.Has2D && state.Has3D;
+    const mode = state.Type2d3dMode || 'both';
+    const swapTime = (state.Type2d3dSwapTime || 5) * 1000;
+    if (bothAvailable && mode === 'swap') {
+      // Swap between 2D and 3D with fade
+      if (!window._2d3dSwapTimer) {
+        let showFirst = true;
+        window._2d3dSwapTimer = setInterval(() => {
+          if (showFirst) {
+            typeEl.src = 'images/Type/2D.svg';
+            typeEl.style.opacity = '1';
+            typeEl2.style.opacity = '0';
+          } else {
+            typeEl.src = 'images/Type/3D.svg';
+            typeEl.style.opacity = '0';
+            typeEl2.style.opacity = '1';
+          }
+          showFirst = !showFirst;
+        }, swapTime);
+        // Initial state
+        typeEl.src = 'images/Type/2D.svg';
+        typeEl.style.display = 'inline-block';
+        typeEl2.src = 'images/Type/3D.svg';
+        typeEl2.style.display = 'inline-block';
+        typeEl2.style.opacity = '0';
+        typeEl.style.transition = 'opacity 0.5s';
+        typeEl2.style.transition = 'opacity 0.5s';
+      }
+    } else if (bothAvailable) {
       typeEl.src = 'images/Type/2D.svg';
       typeEl2.src = 'images/Type/3D.svg';
       typeEl.style.display = 'inline-block';
       typeEl2.style.display = 'inline-block';
+      typeEl.style.opacity = '1';
+      typeEl2.style.opacity = '1';
     } else if (state.Is3D) {
       typeEl.src = 'images/Type/3D.svg';
       typeEl.style.display = 'inline-block';
