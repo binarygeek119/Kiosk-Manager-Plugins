@@ -86,6 +86,7 @@ func NewApp(configDir, screen, rotation, library, identity string) *App {
 
 func (a *App) GetState() DisplayState {
 	state := DisplayState{Rotation: a.rotation, Title: "Configure ScreenStage 2", Identity: a.identity}
+	posterDuration := 60
 	// read UI settings from ScreenStage.db
 	settingsDB, _ := sql.Open("sqlite", filepath.Join(a.configDir, "ScreenStage.db"))
 	if settingsDB != nil {
@@ -124,6 +125,9 @@ func (a *App) GetState() DisplayState {
 		if v, err := strconv.Atoi(getSetting("uiPosterShadow", "0")); err == nil {
 			state.PosterShadow = v
 		}
+		if v, err := strconv.Atoi(getSetting("uiPosterDuration", "60")); err == nil && v > 0 {
+			posterDuration = v
+		}
 		// media server connection
 		u := getSetting("jellyfinUrl", "")
 		k := getSetting("apiKey", "")
@@ -160,7 +164,7 @@ func (a *App) GetState() DisplayState {
 	if err := row.Scan(&id, &libType, &title, &year, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating, &logoPath, &clearartPath, &actorImages); err != nil {
 		// nothing playing: rotate a random cached movie every 60s
 		a.mu.Lock()
-		if a.idleMovieID == "" || time.Since(a.idleLast) >= 60*time.Second {
+		if a.idleMovieID == "" || time.Since(a.idleLast) >= time.Duration(posterDuration)*time.Second {
 			assign := a.library
 			if assign == "" {
 				assign = "movies"
