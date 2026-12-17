@@ -77,7 +77,8 @@ async function refresh() {
     }
     const arEl = document.getElementById('aspectRatio');
     if (state.AspectRatio) {
-      arEl.src = 'images/Aspect_Ratios/Movie/' + state.AspectRatio + '_1';
+      const arFolder = (state.MediaType === 'Series' || state.MediaType === 'Episode') ? 'TV' : 'Movie';
+      arEl.src = 'images/Aspect_Ratios/' + arFolder + '/' + state.AspectRatio + '_1';
       arEl.style.display = 'inline-block';
     } else {
       arEl.style.display = 'none';
@@ -96,6 +97,7 @@ async function refresh() {
     } else {
       mtEl.src = 'images/Type/MOVIE.svg';
     }
+    mtEl.style.display = 'inline-block';
     mtEl.style.display = 'inline-block';
     const isPlaying = (state.DurationMs || 0) > 0;
     document.getElementById('barWrap').style.display = isPlaying ? 'block' : 'none';
