@@ -141,19 +141,20 @@ func (a *App) GetState() DisplayState {
 	defer db.Close()
 	db.Exec("PRAGMA busy_timeout=5000")
 
-	var id, libType, title, tagline, actorsJSON, studio, rating string
+	var id, libType, title string
+	var tagline, actorsJSON, studio, rating sql.NullString
 	var startedAt, durationMs int64
-	var userName, deviceName string
-	var backdropPath string
-	var logoPath string
-	var clearartPath string
-	var actorImages string
+	var userName, deviceName sql.NullString
+	var backdropPath sql.NullString
+	var logoPath sql.NullString
+	var clearartPath sql.NullString
+	var actorImages sql.NullString
 	var is3D int
-	var aspectRatio string
-	var audioFormat string
-	var mediaType string
+	var aspectRatio sql.NullString
+	var audioFormat sql.NullString
+	var mediaType sql.NullString
 	var has2D, has3D int
-	var communityRating float64
+	var communityRating sql.NullFloat64
 	var year int
 	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.year, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name, m.backdrop_path, m.is_3d, m.aspect_ratio, m.audio_format, m.media_type, m.has_2d, m.has_3d, m.community_rating, m.logo_path, m.clearart_path, m.actor_images FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
 	if err := row.Scan(&id, &libType, &title, &year, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating, &logoPath, &clearartPath, &actorImages); err != nil {
@@ -187,36 +188,40 @@ func (a *App) GetState() DisplayState {
 			durationMs = 0
 		}
 		a.mu.Unlock()
-		userName = ""
-		deviceName = ""
+		userName = sql.NullString{}
+		deviceName = sql.NullString{}
 	}
 
 	state.HasItem = true
 	state.Is3D = is3D == 1
 	state.Has2D = has2D == 1
 	state.Has3D = has3D == 1
-	state.AspectRatio = aspectRatio
-	state.AudioFormat = audioFormat
-	state.MediaType = mediaType
-	state.CommunityRating = communityRating
+	state.AspectRatio = aspectRatio.String
+	state.AudioFormat = audioFormat.String
+	state.MediaType = mediaType.String
+	if communityRating.Valid {
+		state.CommunityRating = communityRating.Float64
+	} else {
+		state.CommunityRating = 0
+	}
 	// load logo/clearart/actor images
-	if logoPath != "" {
-		fullPath := filepath.Join(a.configDir, logoPath)
+	if logoPath.Valid && logoPath.String != "" {
+		fullPath := filepath.Join(a.configDir, logoPath.String)
 		if data, err := os.ReadFile(fullPath); err == nil {
 			state.Logo = "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
 		}
 	}
-	if clearartPath != "" {
-		fullPath := filepath.Join(a.configDir, clearartPath)
+	if clearartPath.Valid && clearartPath.String != "" {
+		fullPath := filepath.Join(a.configDir, clearartPath.String)
 		if data, err := os.ReadFile(fullPath); err == nil {
 			state.ClearArt = "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
 		}
 	}
-	if actorImages != "" {
-		state.ActorImages = actorImages
+	if actorImages.Valid && actorImages.String != "" {
+		state.ActorImages = actorImages.String
 		// Load actor images as base64 data URLs
 		var paths []string
-		json.Unmarshal([]byte(actorImages), &paths)
+		json.Unmarshal([]byte(actorImages.String), &paths)
 		var dataURLs []string
 		for _, p := range paths {
 			fullPath := p
@@ -234,16 +239,16 @@ func (a *App) GetState() DisplayState {
 	}
 	state.Title = title
 	state.Year = year
-	state.Tagline = tagline
-	state.Studio = studio
-	state.Rating = rating
-	state.UserName = userName
-	state.DeviceName = deviceName
+	state.Tagline = tagline.String
+	state.Studio = studio.String
+	state.Rating = rating.String
+	state.UserName = userName.String
+	state.DeviceName = deviceName.String
 	state.StartedAt = startedAt
 	state.DurationMs = durationMs
 	actors := []string{}
-	if actorsJSON != "" {
-		json.Unmarshal([]byte(actorsJSON), &actors)
+	if actorsJSON.Valid && actorsJSON.String != "" {
+		json.Unmarshal([]byte(actorsJSON.String), &actors)
 	}
 	state.Actors = strings.Join(actors, ", ")
 
@@ -308,8 +313,8 @@ func (a *App) GetState() DisplayState {
 		_ = err
 	}
 	// load backdrop/background image
-	if backdropPath != "" {
-		fullBackdropPath := filepath.Join(a.configDir, backdropPath)
+	if backdropPath.Valid && backdropPath.String != "" {
+		fullBackdropPath := filepath.Join(a.configDir, backdropPath.String)
 		if data, err := os.ReadFile(fullBackdropPath); err == nil {
 			state.Backdrop = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
 		}
