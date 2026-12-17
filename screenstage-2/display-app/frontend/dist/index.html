@@ -24,6 +24,17 @@
   #actorBubbles img{width:calc(clamp(32px,6vh,64px)*var(--auto-scale)*var(--global-scale)*var(--bubbles-scale));height:calc(clamp(32px,6vh,64px)*var(--auto-scale)*var(--global-scale)*var(--bubbles-scale))}
   #stars img{height:calc(clamp(16px,3vh,32px)*var(--auto-scale)*var(--global-scale)*var(--stars-scale))}
   .mpa-img{height:calc(clamp(24px,4vh,48px)*var(--auto-scale)*var(--global-scale)*var(--badges-scale));vertical-align:middle;margin-left:.5rem}
+  .icon-text{
+    display:inline-block;
+    font-size:calc(clamp(12px,1.6vw,22px)*var(--auto-scale)*var(--global-scale)*var(--badges-scale));
+    color:#ddd;
+    vertical-align:middle;
+    margin-left:.5rem;
+    background:rgba(255,255,255,0.08);
+    padding:0.2em 0.6em;
+    border-radius:4px;
+    white-space:nowrap;
+  }
   .empty{display:grid;place-items:center;height:100%;font-size:2rem}
   #tagline.scroll{display:inline-block;white-space:nowrap;animation:marquee 12s linear infinite}
   @keyframes marquee{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
@@ -114,7 +125,6 @@
       <img id="logo" style="display:none" alt="" />
       <img id="clearart" style="display:none" alt="" />
       <h1 id="title"></h1>
-      <p id="year" style="display:none;font-size:clamp(12px,1.6vw,24px);color:#94a3b8;margin:.1em 0"></p>
     </div>
     
     <!-- Orange: Tagline/plot - single scrolling line -->
@@ -122,14 +132,15 @@
       <p id="tagline"></p>
     </div>
     
-    <!-- Red area: Studio, actors, and other metadata -->
+    <!-- Red area: Actors only -->
     <div class="metadata-row">
-      <p id="studio"></p>
       <p id="actors"></p>
     </div>
     
-    <!-- Blue: Icons row at bottom -->
+    <!-- Blue: Icons row at bottom (year, studio, badges) -->
     <div class="icons-row">
+      <span id="year" class="icon-text" style="display:none"></span>
+      <span id="studio" class="icon-text" style="display:none"></span>
       <img id="rating" class="mpa-img" alt="" style="display:none" />
       <img id="aspectRatio" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
       <img id="audioFormat" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
@@ -209,11 +220,11 @@ async function refresh() {
       logoEl.style.display = 'none'; clearartEl.style.display = 'none'; titleEl.style.display = 'block';
       titleEl.textContent = displayTitle;
     }
-    // Release year
+    // Release year (in icons row)
     const yearEl = document.getElementById('year');
     if (state.ShowYear && state.Year) {
       yearEl.textContent = state.Year;
-      yearEl.style.display = 'block';
+      yearEl.style.display = 'inline-block';
     } else {
       yearEl.style.display = 'none';
     }
@@ -292,7 +303,8 @@ async function refresh() {
     // Actors
     document.getElementById('actors').textContent = state.ShowActorNames ? ('Actors: ' + (state.Actors || '')) : '';
     document.getElementById('actors').style.display = state.ShowActorNames ? 'block' : 'none';
-    document.getElementById('studio').textContent = 'Studio: ' + (state.Studio || '');
+    document.getElementById('studio').textContent = state.Studio || '';
+    document.getElementById('studio').style.display = state.Studio ? 'inline-block' : 'none';
     // Actor bubbles
     const bubblesLeftEl = document.getElementById('actorBubblesLeft');
     const bubblesRightEl = document.getElementById('actorBubblesRight');
