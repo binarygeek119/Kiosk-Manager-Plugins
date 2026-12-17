@@ -276,8 +276,11 @@ async function refresh() {
       ratingEl.alt = ratingVal;
     }
     const arEl = document.getElementById('aspectRatio');
-    if (state.AspectRatio && showIcons) {
-      const arFolder = (state.MediaType === 'Series' || state.MediaType === 'Episode') ? 'TV' : 'Movie';
+    const arFolder = (state.MediaType === 'Series' || state.MediaType === 'Episode') ? 'TV' : 'Movie';
+    const arAllowed = (arFolder === 'TV')
+      ? ['1.25','1.33','1.56','1.78','2.33']
+      : ['1.33','1.43','1.66','1.85','2.00','2.39','2.76'];
+    if (state.AspectRatio && showIcons && arAllowed.includes(state.AspectRatio)) {
       arEl.src = 'images/Aspect_Ratios/' + arFolder + '/' + state.AspectRatio + '_1';
       arEl.style.display = 'inline-block';
     } else {
