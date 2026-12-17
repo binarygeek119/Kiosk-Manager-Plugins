@@ -303,6 +303,11 @@ function startRefresh() {
 }
 startRefresh();
 document.addEventListener('keydown', function(e) {
+  if (e.key === 'f' || e.key === 'F') {
+    if (window.go && window.go.main && window.go.main.App) {
+      window.go.main.App.ToggleFullscreen();
+    }
+  }
   if (e.key === 'c' || e.key === 'C') {
     if (window.go && window.go.main && window.go.main.App) {
       window.go.main.App.Close();

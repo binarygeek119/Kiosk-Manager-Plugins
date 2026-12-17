@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -18,6 +19,8 @@ import (
 	"time"
 
 	"golang.org/x/image/draw"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	_ "modernc.org/sqlite"
 	_ "image/jpeg"
@@ -74,6 +77,7 @@ type DisplayState struct {
 type App struct {
 	configDir    string
 	pluginPort   int
+	ctx          context.Context
 	rotation     string
 	screen       string
 	library      string
@@ -363,6 +367,19 @@ func formatTicks(ms int64) string {
 	m := (totalSec % 3600) / 60
 	s := totalSec % 60
 	return fmt.Sprintf("%02d:%02d:%02d", h, m, s)
+}
+
+func (a *App) SetContext(ctx context.Context) {
+	a.ctx = ctx
+}
+
+func (a *App) ToggleFullscreen() {
+	if a.ctx == nil { return }
+	if runtime.WindowIsFullscreen(a.ctx) {
+		runtime.WindowUnfullscreen(a.ctx)
+	} else {
+		runtime.WindowFullscreen(a.ctx)
+	}
 }
 
 func (a *App) Close() {
