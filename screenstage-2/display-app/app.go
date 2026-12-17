@@ -69,6 +69,12 @@ type DisplayState struct {
 	BubblesScale         int     `json:"BubblesScale"`
 	BadgesScale          int     `json:"BadgesScale"`
 	StarsScale           int     `json:"StarsScale"`
+	PosterTexture          string `json:"PosterTexture"`
+	BackgroundTexture      string `json:"BackgroundTexture"`
+	PosterTextureStrength  int    `json:"PosterTextureStrength"`
+	BackgroundTextureStrength int  `json:"BackgroundTextureStrength"`
+	PosterDim             int    `json:"PosterDim"`
+	BackgroundDim         int    `json:"BackgroundDim"`
 	Has2D                bool    `json:"Has2D"`
 	Has3D                bool    `json:"Has3D"`
 	AspectRatio          string  `json:"AspectRatio"`
@@ -181,6 +187,12 @@ func (a *App) GetState() DisplayState {
 		if v, err := strconv.Atoi(getSetting("uiPosterDuration", "60")); err == nil && v > 0 {
 			posterDuration = v
 		}
+		state.PosterTexture = getSetting("uiPosterTexture", "")
+		state.BackgroundTexture = getSetting("uiBackgroundTexture", "")
+		if v, err := strconv.Atoi(getSetting("uiPosterTextureStrength", "50")); err == nil { state.PosterTextureStrength = v } else { state.PosterTextureStrength = 50 }
+		if v, err := strconv.Atoi(getSetting("uiBackgroundTextureStrength", "50")); err == nil { state.BackgroundTextureStrength = v } else { state.BackgroundTextureStrength = 50 }
+		if v, err := strconv.Atoi(getSetting("uiPosterDim", "0")); err == nil { state.PosterDim = v }
+		if v, err := strconv.Atoi(getSetting("uiBackgroundDim", "0")); err == nil { state.BackgroundDim = v }
 		// media server connection / provider
 		provider := getSetting("mediaServer", "Jellyfin")
 		if provider == "" {

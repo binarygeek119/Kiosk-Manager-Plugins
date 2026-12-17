@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <title>ScreenStage 2</title>
 <style>
-  :root{--screen-margin:4;--element-padding:0.5;--auto-scale:1;--global-scale:1;--poster-scale:1;--title-scale:1;--tagline-scale:1;--actors-scale:1;--bubbles-scale:1;--badges-scale:1;--stars-scale:1}
+  :root{--screen-margin:4;--element-padding:0.5;--auto-scale:1;--global-scale:1;--poster-scale:1;--title-scale:1;--tagline-scale:1;--actors-scale:1;--bubbles-scale:1;--badges-scale:1;--stars-scale:1;--poster-texture:none;--poster-texture-opacity:0;--background-texture:none;--background-texture-opacity:0;--poster-dim:1;--background-dim:1}
   html,body{margin:0;height:100%;background:#050505;color:#fff;font-family:system-ui;overflow:hidden}
   main{height:100%;display:grid;grid-template-rows:80% 20%;background:#050505 center/cover no-repeat;box-sizing:border-box}
   body[data-orientation="landscape"] main{grid-template-columns:60% 40%;grid-template-rows:100%}
-  .poster{background:center/contain no-repeat;width:100%;height:100%;box-sizing:border-box;margin:calc(var(--screen-margin)*1%)}
+  .poster{background:center/contain no-repeat;width:100%;height:100%;box-sizing:border-box;margin:calc(var(--screen-margin)*1%);position:relative;filter:brightness(var(--poster-dim))}
+  .poster::after{content:"";position:absolute;inset:0;background:var(--poster-texture) center/cover;opacity:var(--poster-texture-opacity);mix-blend-mode:multiply;pointer-events:none}
+  #bg{filter:brightness(var(--background-dim))}
+  #bg::after{content:"";position:absolute;inset:0;background:var(--background-texture) center/cover;opacity:var(--background-texture-opacity);mix-blend-mode:multiply;pointer-events:none}
   .info{width:100%;height:100%;padding:calc(var(--element-padding)*1rem);background:#111;display:flex;flex-direction:column;justify-content:center;overflow:hidden;gap:calc(var(--element-padding)*0.5rem)}
   h1{font-size:calc(clamp(16px,3vw,48px)*var(--auto-scale)*var(--global-scale)*var(--title-scale));margin:.1em 0}
   p{font-size:calc(clamp(11px,1.4vw,20px)*var(--auto-scale)*var(--global-scale));margin:.2em 0;color:#ddd}
@@ -99,6 +102,14 @@ async function refresh() {
     document.documentElement.style.setProperty('--badges-scale', (state.BadgesScale||100)/100);
     document.documentElement.style.setProperty('--stars-scale', (state.StarsScale||100)/100);
     document.body.dataset.orientation = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
+    const pt = state.PosterTexture ? "url('images/Textures/" + state.PosterTexture + "')" : 'none';
+    const bt = state.BackgroundTexture ? "url('images/Textures/" + state.BackgroundTexture + "')" : 'none';
+    document.documentElement.style.setProperty('--poster-texture', pt);
+    document.documentElement.style.setProperty('--background-texture', bt);
+    document.documentElement.style.setProperty('--poster-texture-opacity', (state.PosterTextureStrength||0)/100);
+    document.documentElement.style.setProperty('--background-texture-opacity', (state.BackgroundTextureStrength||0)/100);
+    document.documentElement.style.setProperty('--poster-dim', 1 - (state.PosterDim||0)/100);
+    document.documentElement.style.setProperty('--background-dim', 1 - (state.BackgroundDim||0)/100);
     const showIcons = state.ShowIcons !== false;
     // Icons visibility
     document.getElementById('rating').style.display = (showIcons && state.Rating) ? 'inline-block' : 'none';
