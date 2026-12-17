@@ -106,11 +106,7 @@ async function refresh() {
     } else {
       bgEl.style.display = 'none';
       bgEl.style.backgroundImage = 'none';
-      if (state.Backdrop) {
-        mainEl.style.backgroundImage = "url('" + state.Backdrop + "')";
-      } else {
-        mainEl.style.backgroundImage = 'none';
-      }
+      mainEl.style.backgroundImage = 'none';
     }
     // Poster shadow
     const posterEl = document.getElementById('poster');
