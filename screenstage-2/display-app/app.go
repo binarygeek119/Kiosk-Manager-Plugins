@@ -177,12 +177,17 @@ func (a *App) GetState() DisplayState {
 		if v, err := strconv.Atoi(getSetting("uiPosterDuration", "60")); err == nil && v > 0 {
 			posterDuration = v
 		}
-		// media server connection
-		u := getSetting("jellyfinUrl", "")
-		k := getSetting("apiKey", "")
-		uid := getSetting("userId", "")
-		if u != "" && k != "" && uid != "" {
-			state.MediaServer = "Jellyfin"
+		// media server connection / provider
+		provider := getSetting("mediaServer", "Jellyfin")
+		if provider == "" { provider = "Jellyfin" }
+		state.MediaServer = provider
+		if provider == "Jellyfin" {
+			u := getSetting("jellyfinUrl", "")
+			k := getSetting("apiKey", "")
+			uid := getSetting("userId", "")
+			state.MediaServerConnected = (u != "" && k != "" && uid != "")
+		} else {
+			// other providers are considered connected when selected
 			state.MediaServerConnected = true
 		}
 	}
