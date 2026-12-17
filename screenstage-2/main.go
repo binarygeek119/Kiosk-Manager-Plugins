@@ -305,7 +305,7 @@ func main() {
 	defer metadataDB.Close()
 	metadataDB.Exec("PRAGMA journal_mode=WAL")
 	metadataDB.Exec("PRAGMA busy_timeout=5000")
-	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, overview TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, logo_path TEXT, clearart_path TEXT, actor_images TEXT, related_ids TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, aspect_ratio TEXT, audio_format TEXT, media_type TEXT, has_2d INTEGER NOT NULL DEFAULT 0, has_3d INTEGER NOT NULL DEFAULT 0, community_rating REAL, last_synced INTEGER NOT NULL);
+	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, overview TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, logo_path TEXT, clearart_path TEXT, actor_images TEXT, related_ids TEXT, directors_json TEXT, director_images TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, aspect_ratio TEXT, audio_format TEXT, media_type TEXT, has_2d INTEGER NOT NULL DEFAULT 0, has_3d INTEGER NOT NULL DEFAULT 0, community_rating REAL, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, user_name TEXT, device_name TEXT, client TEXT, started_at INTEGER, duration INTEGER, is_paused INTEGER, is_transcoding INTEGER, play_method TEXT);`
@@ -338,6 +338,8 @@ CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, u
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN actor_images TEXT")
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN overview TEXT")
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN related_ids TEXT")
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN directors_json TEXT")
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN director_images TEXT")
 	// migrate: add logo_path column if missing
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN logo_path TEXT")
 	// migrate: add clearart_path column if missing
@@ -824,13 +826,15 @@ func syncData() error {
 				clearartPath = ""
 			}
 		}
-		// download actor/actress images to config/people/
+		// download actor/actress and director images to config/people/
 		actorImages := []string{}
+		directorImages := []string{}
 		if people, ok := item["People"].([]any); ok {
 			os.MkdirAll(filepath.Join(dataDir, "people"), 0755)
 			for _, p := range people {
 				pm, _ := p.(map[string]any)
-				if t, _ := pm["Type"].(string); t == "Actor" || t == "Actress" {
+				t, _ := pm["Type"].(string)
+				if t == "Actor" || t == "Actress" || t == "Director" {
 					if _, ok := pm["Name"].(string); ok {
 						if actorID, ok := pm["Id"].(string); ok {
 							actorPath := filepath.Join(dataDir, "people", actorID+".jpg")
@@ -848,9 +852,10 @@ func syncData() error {
 									resp.Body.Close()
 								}
 							}
-							actorImages = append(actorImages, actorPath)
-							if len(actorImages) >= 5 {
-								break
+							if t == "Actor" || t == "Actress" {
+								actorImages = append(actorImages, actorPath)
+							} else if t == "Director" {
+								directorImages = append(directorImages, actorPath)
 							}
 						}
 					}
@@ -875,22 +880,28 @@ func syncData() error {
 		}
 		relatedIDsJSON, _ := json.Marshal(relatedIDs)
 		actorImagesJSON, _ := json.Marshal(actorImages)
-		// actors list (names)
+	directorImagesJSON, _ := json.Marshal(directorImages)
+		// actors and directors lists (names)
 		actors := []string{}
+		directors := []string{}
 		if people, ok := item["People"].([]any); ok {
 			for _, p := range people {
 				pm, _ := p.(map[string]any)
-				if t, _ := pm["Type"].(string); t == "Actor" || t == "Actress" {
+				t, _ := pm["Type"].(string)
+				if t == "Actor" || t == "Actress" {
 					if name, ok := pm["Name"].(string); ok {
 						actors = append(actors, name)
-						if len(actors) >= 5 {
-							break
-						}
+						if len(actors) >= 5 { break }
+					}
+				} else if t == "Director" {
+					if name, ok := pm["Name"].(string); ok {
+						directors = append(directors, name)
 					}
 				}
 			}
 		}
 		actorsJSON, _ := json.Marshal(actors)
+	directorsJSON, _ := json.Marshal(directors)
 		// make logo/clearart paths relative if files don't exist
 		if _, err := os.Stat(logoPath); err != nil {
 			logoPath = ""
@@ -991,8 +1002,8 @@ func syncData() error {
 		if cr, ok := item["CommunityRating"].(float64); ok {
 			communityRating = cr
 		}
-		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,overview,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,logo_path,clearart_path,actor_images,related_ids,is_3d,video_3d_format,aspect_ratio,audio_format,media_type,has_2d,has_3d,community_rating,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			id, lib.id, lib.typ, title, tagline, overview, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, logoPath, clearartPath, string(actorImagesJSON), string(relatedIDsJSON), is3D, video3DFormat, aspectRatio, audioFormat, mediaType, 0, 0, communityRating, time.Now().UnixMilli())
+		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,overview,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,logo_path,clearart_path,actor_images,related_ids,directors_json,director_images,is_3d,video_3d_format,aspect_ratio,audio_format,media_type,has_2d,has_3d,community_rating,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, lib.id, lib.typ, title, tagline, overview, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, logoPath, clearartPath, string(actorImagesJSON), string(relatedIDsJSON), string(directorsJSON), string(directorImagesJSON), is3D, video3DFormat, aspectRatio, audioFormat, mediaType, 0, 0, communityRating, time.Now().UnixMilli())
 		count++
 		syncMu.Lock()
 		syncPercent = (i + 1) * 100 / total
