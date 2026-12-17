@@ -77,9 +77,10 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    min-height: 30px;
+    height: 5vh;
     display: flex;
     align-items: center;
+    box-sizing: border-box;
   }
   .tagline-row p{
     margin: 0;
@@ -87,6 +88,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: calc(clamp(11px,1.4vw,20px)*var(--auto-scale)*var(--global-scale)*var(--tagline-scale));
   }
   
   .metadata-row{
