@@ -6,10 +6,10 @@
 <style>
   :root{--screen-margin:4;--element-padding:0.5;--auto-scale:1;--global-scale:1;--poster-scale:1;--title-scale:1;--tagline-scale:1;--actors-scale:1;--bubbles-scale:1;--badges-scale:1;--stars-scale:1}
   html,body{margin:0;height:100%;background:#050505;color:#fff;font-family:system-ui;overflow:hidden}
-  main{height:100%;display:grid;grid-template-rows:80% 20%;background:#050505 center/cover no-repeat;box-sizing:border-box;padding:calc(var(--screen-margin)*1%)}
+  main{height:100%;display:grid;grid-template-rows:80% 20%;background:#050505 center/cover no-repeat;box-sizing:border-box}
   body[data-orientation="landscape"] main{grid-template-columns:60% 40%;grid-template-rows:100%}
-  .poster{background:center/contain no-repeat;width:100%;height:100%;box-sizing:border-box}
-  .info{padding:calc(var(--element-padding)*1rem);background:#111;display:flex;flex-direction:column;justify-content:center;overflow:hidden;gap:calc(var(--element-padding)*0.5rem)}
+  .poster{background:center/contain no-repeat;width:100%;height:100%;box-sizing:border-box;margin:calc(var(--screen-margin)*1%)}
+  .info{width:100%;height:100%;padding:calc(var(--element-padding)*1rem);background:#111;display:flex;flex-direction:column;justify-content:center;overflow:hidden;gap:calc(var(--element-padding)*0.5rem)}
   h1{font-size:calc(clamp(16px,3vw,48px)*var(--auto-scale)*var(--global-scale)*var(--title-scale));margin:.1em 0}
   p{font-size:calc(clamp(11px,1.4vw,20px)*var(--auto-scale)*var(--global-scale));margin:.2em 0;color:#ddd}
   #tagline{font-size:calc(clamp(11px,1.4vw,20px)*var(--auto-scale)*var(--global-scale)*var(--tagline-scale))}
@@ -157,20 +157,48 @@ async function refresh() {
     }
     // Tagline & Plot
     const taglineEl = document.getElementById('tagline');
-    const showTagline = state.ShowTagline !== false;
-    const showPlot = state.ShowPlot === true;
-    const showBoth = state.ShowBoth === true;
-    if (showBoth && state.Tagline && state.Tagline !== (state.Title||'')) {
-      taglineEl.textContent = state.Tagline;
+    const taglineMode = state.TaglineMode || 'tagline';
+    taglineEl.classList.remove('scroll');
+    if (taglineMode === 'plot') {
+      const plot = state.Plot || state.Tagline || '';
+      taglineEl.textContent = plot;
+      taglineEl.style.display = plot ? 'block' : 'none';
+      if (plot && taglineEl.scrollWidth > taglineEl.clientWidth + 4) {
+        taglineEl.classList.add('scroll');
+      }
+    } else if (taglineMode === 'both') {
+      window._taglineBothState = state;
+      if (!window._taglineBothTimer) {
+        window._taglineBothShowingTagline = true;
+        window._taglineBothTimer = setInterval(function() {
+          window._taglineBothShowingTagline = !window._taglineBothShowingTagline;
+          const el = document.getElementById('tagline');
+          const st = window._taglineBothState || {};
+          if (el) {
+            if (window._taglineBothShowingTagline) {
+              el.textContent = st.Tagline || '';
+            } else {
+              el.textContent = st.Plot || st.Tagline || '';
+            }
+            el.classList.remove('scroll');
+            if (el.scrollWidth > el.clientWidth + 4) {
+              el.classList.add('scroll');
+            }
+          }
+        }, (state.TaglineDuration || 5) * 1000);
+      }
+      const showingTagline = (window._taglineBothShowingTagline !== false);
+      taglineEl.textContent = showingTagline ? (state.Tagline || '') : (state.Plot || state.Tagline || '');
       taglineEl.style.display = 'block';
-    } else if (showTagline) {
-      taglineEl.textContent = state.Tagline || '';
-      taglineEl.style.display = 'block';
-    } else if (showPlot) {
-      taglineEl.textContent = state.Tagline || '';
-      taglineEl.style.display = 'block';
+      if (taglineEl.scrollWidth > taglineEl.clientWidth + 4) {
+        taglineEl.classList.add('scroll');
+      }
     } else {
-      taglineEl.style.display = 'none';
+      taglineEl.textContent = state.Tagline || '';
+      taglineEl.style.display = state.Tagline ? 'block' : 'none';
+      if (state.Tagline && taglineEl.scrollWidth > taglineEl.clientWidth + 4) {
+        taglineEl.classList.add('scroll');
+      }
     }
     // Scroll tagline if too long
     taglineEl.classList.remove('scroll');

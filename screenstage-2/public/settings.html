@@ -123,9 +123,7 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
     <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiTrimYear"/> Trim year from title text</label>
     <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiShowYear" checked/> Show release year</label>
     <h3>Tagline & Plot</h3>
-    <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiShowTagline" checked/> Show tagline</label>
-    <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiShowPlot"/> Show plot text (scrolling)</label>
-    <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiShowBoth"/> Show both (tagline then plot)</label>
+    <label>Display mode <select id="uiTaglineMode"><option value="tagline">Tagline only</option><option value="plot">Plot only</option><option value="both">Both (tagline, then plot)</option></select></label>
     <label>Tagline display duration (seconds) <input id="uiTaglineDuration" type="number" min="1" max="60" value="5" style="width:80px"></label>
     <h3>Actors</h3>
     <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiShowActorNames" checked/> Show actor names</label>
@@ -135,25 +133,25 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
     <label>Swap interval (seconds) <input id="uiType2d3dSwapTime" type="number" min="1" max="60" value="5" style="width:80px"></label>
     <h3>Background</h3>
     <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiShowBackground" checked/> Show background image</label>
-    <label>Background blur (0-100%, 0=off) <input id="uiBgBlur" type="number" min="0" max="100" value="0" style="width:80px"></label>
+    <label>Background blur (0-100%, 0=off) <input id="uiBgBlur" type="range" min="0" max="100" value="0" style="width:160px"></label>
     <h3>Poster</h3>
-    <label>Poster shadow (0-100%, 0=off) <input id="uiPosterShadow" type="number" min="0" max="100" value="0" style="width:80px"></label>
+    <label>Poster shadow (0-100%, 0=off) <input id="uiPosterShadow" type="range" min="0" max="100" value="0" style="width:160px"></label>
     <h3>Poster Rotation</h3>
     <label>Display each poster for (seconds) <input id="uiPosterDuration" type="number" min="1" max="3600" value="60" style="width:80px"></label>
 
     <h3>Layout & Scaling</h3>
-    <label>Screen margin (%) <input id="uiScreenMargin" type="number" min="0" max="20" value="4" style="width:80px"></label>
+    <label>Screen margin (%) <input id="uiScreenMargin" type="range" min="0" max="20" value="4" style="width:160px"></label>
     <label>Element padding (rem) <input id="uiElementPadding" type="number" min="0" max="4" step="0.1" value="0.5" style="width:80px"></label>
-    <label>Global scale (%) <input id="uiGlobalScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
+    <label>Global scale (%) <input id="uiGlobalScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
     <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiAutoFit" checked/> Auto-fit to screen</label>
     <h4>Per-element scale (%)</h4>
-    <label>Poster <input id="uiPosterScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
-    <label>Title <input id="uiTitleScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
-    <label>Tagline <input id="uiTaglineScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
-    <label>Actors <input id="uiActorsScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
-    <label>Actor bubbles <input id="uiBubblesScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
-    <label>Badges <input id="uiBadgesScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
-    <label>Stars <input id="uiStarsScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
+    <label>Poster <input id="uiPosterScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
+    <label>Title <input id="uiTitleScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
+    <label>Tagline <input id="uiTaglineScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
+    <label>Actors <input id="uiActorsScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
+    <label>Actor bubbles <input id="uiBubblesScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
+    <label>Badges <input id="uiBadgesScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
+    <label>Stars <input id="uiStarsScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
     <div class="row" style="margin-top:12px">
       <button onclick="save()">Save Settings</button>
     </div>
@@ -232,9 +230,7 @@ async function init(){
   selectedThree=Array.isArray(s.threeDLibrary)?s.threeDLibrary:(s.threeDLibrary?[s.threeDLibrary]:[]);
   document.getElementById('uiShowIcons').checked=s.uiShowIcons!=='false';
   document.getElementById('uiTextMode').value=s.uiTextMode||'text';
-  document.getElementById('uiShowTagline').checked=s.uiShowTagline!=='false';
-  document.getElementById('uiShowPlot').checked=s.uiShowPlot==='true';
-  document.getElementById('uiShowBoth').checked=s.uiShowBoth==='true';
+  document.getElementById('uiTaglineMode').value=s.uiTaglineMode||'tagline';
   document.getElementById('uiTaglineDuration').value=s.uiTaglineDuration||5;
   document.getElementById('uiShowActorNames').checked=s.uiShowActorNames!=='false';
   document.getElementById('uiShowActorBubbles').checked=s.uiShowActorBubbles==='true';
@@ -262,7 +258,7 @@ async function init(){
   document.getElementById('syncShowSeries').checked=s.syncShowSeries!=='false';
   document.getElementById('syncShowRelated').checked=s.syncShowRelated==='true';
 }
-async function save(){document.getElementById('status').textContent='Saving...';const ml=Array.from(document.querySelectorAll('#movieLibs input[type=checkbox]:checked')).map(c=>c.value);const tl=Array.from(document.querySelectorAll('#threeLibs input[type=checkbox]:checked')).map(c=>c.value);try{const r=await fetch('/plugins/screenstage-2/proxy/api/save-settings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value,mediaServer:document.getElementById('mediaServer').value,movieLibrary:ml,threeDLibrary:tl,playbackUsers:playbackUsers.value,playbackDevices:playbackDevices.value,uiShowIcons:document.getElementById('uiShowIcons').checked,uiTextMode:document.getElementById('uiTextMode').value,uiShowTagline:document.getElementById('uiShowTagline').checked,uiShowPlot:document.getElementById('uiShowPlot').checked,uiShowBoth:document.getElementById('uiShowBoth').checked,uiTaglineDuration:document.getElementById('uiTaglineDuration').value,uiShowActorNames:document.getElementById('uiShowActorNames').checked,uiShowActorBubbles:document.getElementById('uiShowActorBubbles').checked,uiType2d3dMode:document.getElementById('uiType2d3dMode').value,uiType2d3dSwapTime:document.getElementById('uiType2d3dSwapTime').value,uiTrimYear:document.getElementById('uiTrimYear').checked,uiShowYear:document.getElementById('uiShowYear').checked,uiShowBackground:document.getElementById('uiShowBackground').checked,uiBgBlur:document.getElementById('uiBgBlur').value,uiPosterShadow:document.getElementById('uiPosterShadow').value,uiPosterDuration:document.getElementById('uiPosterDuration').value,uiScreenMargin:document.getElementById('uiScreenMargin').value,uiElementPadding:document.getElementById('uiElementPadding').value,uiGlobalScale:document.getElementById('uiGlobalScale').value,uiAutoFit:document.getElementById('uiAutoFit').checked,uiPosterScale:document.getElementById('uiPosterScale').value,uiTitleScale:document.getElementById('uiTitleScale').value,uiTaglineScale:document.getElementById('uiTaglineScale').value,uiActorsScale:document.getElementById('uiActorsScale').value,uiBubblesScale:document.getElementById('uiBubblesScale').value,uiBadgesScale:document.getElementById('uiBadgesScale').value,uiStarsScale:document.getElementById('uiStarsScale').value,syncEnabled:document.getElementById('syncEnabled').checked,syncAvoidDuplicates:document.getElementById('syncAvoidDuplicates').checked,syncShowSeries:document.getElementById('syncShowSeries').checked,syncShowRelated:document.getElementById('syncShowRelated').checked})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();document.getElementById('status').textContent=d.message||'Saved';document.getElementById('status2').textContent=d.message||'Saved'}catch(e){document.getElementById('status').textContent='Save failed: '+e;document.getElementById('status2').textContent='Save failed: '+e}}
+async function save(){document.getElementById('status').textContent='Saving...';const ml=Array.from(document.querySelectorAll('#movieLibs input[type=checkbox]:checked')).map(c=>c.value);const tl=Array.from(document.querySelectorAll('#threeLibs input[type=checkbox]:checked')).map(c=>c.value);try{const r=await fetch('/plugins/screenstage-2/proxy/api/save-settings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value,mediaServer:document.getElementById('mediaServer').value,movieLibrary:ml,threeDLibrary:tl,playbackUsers:playbackUsers.value,playbackDevices:playbackDevices.value,uiShowIcons:document.getElementById('uiShowIcons').checked,uiTextMode:document.getElementById('uiTextMode').value,uiTaglineMode:document.getElementById('uiTaglineMode').value,uiTaglineDuration:document.getElementById('uiTaglineDuration').value,uiShowActorNames:document.getElementById('uiShowActorNames').checked,uiShowActorBubbles:document.getElementById('uiShowActorBubbles').checked,uiType2d3dMode:document.getElementById('uiType2d3dMode').value,uiType2d3dSwapTime:document.getElementById('uiType2d3dSwapTime').value,uiTrimYear:document.getElementById('uiTrimYear').checked,uiShowYear:document.getElementById('uiShowYear').checked,uiShowBackground:document.getElementById('uiShowBackground').checked,uiBgBlur:document.getElementById('uiBgBlur').value,uiPosterShadow:document.getElementById('uiPosterShadow').value,uiPosterDuration:document.getElementById('uiPosterDuration').value,uiScreenMargin:document.getElementById('uiScreenMargin').value,uiElementPadding:document.getElementById('uiElementPadding').value,uiGlobalScale:document.getElementById('uiGlobalScale').value,uiAutoFit:document.getElementById('uiAutoFit').checked,uiPosterScale:document.getElementById('uiPosterScale').value,uiTitleScale:document.getElementById('uiTitleScale').value,uiTaglineScale:document.getElementById('uiTaglineScale').value,uiActorsScale:document.getElementById('uiActorsScale').value,uiBubblesScale:document.getElementById('uiBubblesScale').value,uiBadgesScale:document.getElementById('uiBadgesScale').value,uiStarsScale:document.getElementById('uiStarsScale').value,syncEnabled:document.getElementById('syncEnabled').checked,syncAvoidDuplicates:document.getElementById('syncAvoidDuplicates').checked,syncShowSeries:document.getElementById('syncShowSeries').checked,syncShowRelated:document.getElementById('syncShowRelated').checked})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();document.getElementById('status').textContent=d.message||'Saved';document.getElementById('status2').textContent=d.message||'Saved'}catch(e){document.getElementById('status').textContent='Save failed: '+e;document.getElementById('status2').textContent='Save failed: '+e}}
 async function loadLibraries(){document.getElementById('status').textContent='Loading libraries...';try{const r=await fetch('/plugins/screenstage-2/proxy/api/libraries',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();const movieBox=document.getElementById('movieLibs');const threeBox=document.getElementById('threeLibs');movieBox.innerHTML='';threeBox.innerHTML='';
 (d.libraries||[]).forEach(x=>{
   const mkSwitch=(box,checked)=>{

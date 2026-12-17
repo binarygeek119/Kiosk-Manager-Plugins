@@ -119,6 +119,7 @@ func (a *App) GetState() DisplayState {
 		state.ShowIcons = getSetting("uiShowIcons", "true") == "true"
 		state.TextMode = getSetting("uiTextMode", "text")
 		state.ShowTagline = getSetting("uiShowTagline", "true") == "true"
+		state.TaglineMode = getSetting("uiTaglineMode", "tagline")
 		state.ShowPlot = getSetting("uiShowPlot", "false") == "true"
 		state.ShowBoth = getSetting("uiShowBoth", "false") == "true"
 		if v, err := strconv.Atoi(getSetting("uiTaglineDuration", "5")); err == nil {
@@ -205,7 +206,7 @@ func (a *App) GetState() DisplayState {
 	db.Exec("PRAGMA busy_timeout=5000")
 
 	var id, libType, title string
-	var tagline, actorsJSON, studio, rating sql.NullString
+	var tagline, overview, actorsJSON, studio, rating sql.NullString
 	var startedAt, durationMs int64
 	var userName, deviceName sql.NullString
 	var backdropPath sql.NullString
@@ -219,8 +220,8 @@ func (a *App) GetState() DisplayState {
 	var has2D, has3D int
 	var communityRating sql.NullFloat64
 	var year int
-	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.year, m.tagline, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name, m.backdrop_path, m.is_3d, m.aspect_ratio, m.audio_format, m.media_type, m.has_2d, m.has_3d, m.community_rating, m.logo_path, m.clearart_path, m.actor_images FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
-	if err := row.Scan(&id, &libType, &title, &year, &tagline, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating, &logoPath, &clearartPath, &actorImages); err != nil {
+	row := db.QueryRow(`SELECT np.id, m.library_type, m.title, m.year, m.tagline, m.overview, m.actors_json, m.studio, m.official_rating, np.started_at, np.duration, np.user_name, np.device_name, m.backdrop_path, m.is_3d, m.aspect_ratio, m.audio_format, m.media_type, m.has_2d, m.has_3d, m.community_rating, m.logo_path, m.clearart_path, m.actor_images FROM now_playing np JOIN movies m ON m.id=np.id LIMIT 1`)
+	if err := row.Scan(&id, &libType, &title, &year, &tagline, &overview, &actorsJSON, &studio, &rating, &startedAt, &durationMs, &userName, &deviceName, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating, &logoPath, &clearartPath, &actorImages); err != nil {
 		// nothing playing: rotate a random cached movie every 60s
 		a.mu.Lock()
 		if a.idleMovieID == "" || time.Since(a.idleLast) >= time.Duration(posterDuration)*time.Second {
@@ -245,12 +246,12 @@ func (a *App) GetState() DisplayState {
 			}
 			var row2 *sql.Row
 			if picked != "" {
-				row2 = db.QueryRow(`SELECT id, library_type, title, year, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating, logo_path, clearart_path, actor_images FROM movies WHERE id=?`, picked)
+				row2 = db.QueryRow(`SELECT id, library_type, title, year, tagline, overview, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating, logo_path, clearart_path, actor_images FROM movies WHERE id=?`, picked)
 			} else {
-				row2 = db.QueryRow(`SELECT id, library_type, title, year, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating, logo_path, clearart_path, actor_images FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
+				row2 = db.QueryRow(`SELECT id, library_type, title, year, tagline, overview, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating, logo_path, clearart_path, actor_images FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
 			}
 			var rt int64
-			if err := row2.Scan(&id, &libType, &title, &year, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating, &logoPath, &clearartPath, &actorImages); err != nil {
+			if err := row2.Scan(&id, &libType, &title, &year, &tagline, &overview, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating, &logoPath, &clearartPath, &actorImages); err != nil {
 				a.mu.Unlock()
 				return state
 			}
@@ -260,9 +261,9 @@ func (a *App) GetState() DisplayState {
 			durationMs = 0
 		} else {
 			// reload the same movie
-			row2 := db.QueryRow(`SELECT id, library_type, title, year, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating, logo_path, clearart_path, actor_images FROM movies WHERE id=?`, a.idleMovieID)
+			row2 := db.QueryRow(`SELECT id, library_type, title, year, tagline, overview, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating, logo_path, clearart_path, actor_images FROM movies WHERE id=?`, a.idleMovieID)
 			var rt int64
-			if err := row2.Scan(&id, &libType, &title, &year, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating, &logoPath, &clearartPath, &actorImages); err != nil {
+			if err := row2.Scan(&id, &libType, &title, &year, &tagline, &overview, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating, &logoPath, &clearartPath, &actorImages); err != nil {
 				a.idleMovieID = ""
 				a.mu.Unlock()
 				return state
@@ -329,6 +330,7 @@ func (a *App) GetState() DisplayState {
 	state.Title = title
 	state.Year = year
 	state.Tagline = tagline.String
+	state.Plot = overview.String
 	state.Studio = studio.String
 	state.Rating = rating.String
 	state.UserName = userName.String
