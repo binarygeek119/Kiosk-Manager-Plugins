@@ -50,18 +50,22 @@
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    max-height: 25vh;
+    height: 20vh;
     overflow: hidden;
+    box-sizing: border-box;
   }
   .title-row h1{
     margin: 0;
     text-align: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .title-row img{
     max-height: 100%;
     max-width: 100%;
     width: auto;
-    height: auto;
+    height: 100%;
     object-fit: contain;
     margin: 0 1rem;
   }
@@ -108,8 +112,10 @@
     justify-content: center;
     flex-wrap: wrap;
     gap: 1vw;
-    min-height: 50px;
+    height: 10vh;
     margin-bottom: calc(var(--element-padding)*1rem);
+    overflow: hidden;
+    box-sizing: border-box;
   }
 </style>
 </head>
