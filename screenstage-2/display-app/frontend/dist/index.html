@@ -103,9 +103,9 @@ async function refresh() {
     document.getElementById('studio').textContent = 'Studio: ' + (state.Studio || '');
     // Actor bubbles
     const bubblesEl = document.getElementById('actorBubbles');
-    if (state.ShowActorBubbles && state.ActorImages) {
+    if (state.ShowActorBubbles && state.ActorImagesData) {
       try {
-        const actors = JSON.parse(state.ActorImages);
+        const actors = JSON.parse(state.ActorImagesData);
         const names = (state.Actors || '').split(', ');
         let html = '';
         actors.forEach((src, i) => {

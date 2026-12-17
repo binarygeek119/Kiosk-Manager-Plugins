@@ -59,6 +59,7 @@ func init() {
 	os.Chmod(dataDir, 0755)
 	os.MkdirAll(filepath.Join(dataDir, "posters"), 0755)
 	os.Chmod(filepath.Join(dataDir, "posters"), 0755)
+	os.MkdirAll(filepath.Join(dataDir, "people"), 0755)
 	// backgrounds folders for backdrop images
 	for _, t := range []string{"movies", "3d-movies"} {
 		os.MkdirAll(filepath.Join(dataDir, "posters", t, "backgrounds"), 0755)
@@ -608,16 +609,16 @@ func syncData() error {
 				clearartPath = ""
 			}
 		}
-		// download actor images
+		// download actor/actress images to config/people/
 		actorImages := []string{}
 		if people, ok := item["People"].([]any); ok {
-			os.MkdirAll(filepath.Join(dataDir, "posters", lib.typ, "actors"), 0755)
+			os.MkdirAll(filepath.Join(dataDir, "people"), 0755)
 			for _, p := range people {
 				pm, _ := p.(map[string]any)
 				if t, _ := pm["Type"].(string); t == "Actor" || t == "Actress" {
 					if _, ok := pm["Name"].(string); ok {
 						if actorID, ok := pm["Id"].(string); ok {
-							actorPath := filepath.Join(dataDir, "posters", lib.typ, "actors", actorID+".jpg")
+							actorPath := filepath.Join(dataDir, "people", actorID+".jpg")
 							if _, err := os.Stat(actorPath); os.IsNotExist(err) {
 								actorURL := fmt.Sprintf("%s/Items/%s/Images/Primary?api_key=%s&quality=90", strings.TrimRight(c.JellyfinURL, "/"), actorID, c.APIKey)
 								resp, err := httpClient.Get(actorURL)
@@ -1239,7 +1240,7 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
 		for k, v := range body {
-			if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments", "playbackUsers", "playbackDevices"}, k) {
+			if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments", "playbackUsers", "playbackDevices", "uiShowIcons", "uiTextMode", "uiShowTagline", "uiShowPlot", "uiShowBoth", "uiTaglineDuration", "uiShowActorNames", "uiShowActorBubbles", "uiType2d3dMode", "uiType2d3dSwapTime"}, k) {
 				if vv, ok := v.(map[string]any); ok {
 					b, _ := json.Marshal(vv)
 					setSetting(k, string(b))
@@ -1266,7 +1267,7 @@ func newHandler(plugin *screenstagePlugin, ctx sdk.Context) http.Handler {
 			var body map[string]any
 			json.NewDecoder(r.Body).Decode(&body)
 			for k, v := range body {
-				if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments", "playbackUsers", "playbackDevices"}, k) {
+				if contains([]string{"jellyfinUrl", "apiKey", "userId", "movieLibrary", "threeDLibrary", "syncInterval", "assignments", "playbackUsers", "playbackDevices", "uiShowIcons", "uiTextMode", "uiShowTagline", "uiShowPlot", "uiShowBoth", "uiTaglineDuration", "uiShowActorNames", "uiShowActorBubbles", "uiType2d3dMode", "uiType2d3dSwapTime"}, k) {
 					if vv, ok := v.(map[string]any); ok {
 						b, _ := json.Marshal(vv)
 						setSetting(k, string(b))

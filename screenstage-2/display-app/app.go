@@ -10,6 +10,7 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,11 +31,22 @@ type DisplayState struct {
 	Progress        int     `json:"Progress"`
 	TimeText        string  `json:"TimeText"`
 	Poster          string  `json:"Poster"`
-	Backdrop        string  `json:"Backdrop"`
-	Logo            string  `json:"Logo"`
-	ClearArt        string  `json:"ClearArt"`
-	ActorImages     string  `json:"ActorImages"`
-	Is3D            bool    `json:"Is3D"`
+	Backdrop         string `json:"Backdrop"`
+	Logo             string `json:"Logo"`
+	ClearArt         string `json:"ClearArt"`
+	ActorImages      string `json:"ActorImages"`
+	ActorImagesData  string `json:"ActorImagesData"`
+	Is3D             bool   `json:"Is3D"`
+	ShowIcons        bool   `json:"ShowIcons"`
+	TextMode         string `json:"TextMode"`
+	ShowTagline      bool   `json:"ShowTagline"`
+	ShowPlot         bool   `json:"ShowPlot"`
+	ShowBoth         bool   `json:"ShowBoth"`
+	TaglineDuration  int    `json:"TaglineDuration"`
+	ShowActorNames   bool   `json:"ShowActorNames"`
+	ShowActorBubbles bool   `json:"ShowActorBubbles"`
+	Type2d3dMode     string `json:"Type2d3dMode"`
+	Type2d3dSwapTime int    `json:"Type2d3dSwapTime"`
 	Has2D           bool    `json:"Has2D"`
 	Has3D           bool    `json:"Has3D"`
 	AspectRatio     string  `json:"AspectRatio"`
@@ -66,6 +78,36 @@ func NewApp(configDir, screen, rotation, library, identity string) *App {
 
 func (a *App) GetState() DisplayState {
 	state := DisplayState{Rotation: a.rotation, Title: "Configure ScreenStage 2", Identity: a.identity}
+	// read UI settings from ScreenStage.db
+	settingsDB, _ := sql.Open("sqlite", filepath.Join(a.configDir, "ScreenStage.db"))
+	if settingsDB != nil {
+		defer settingsDB.Close()
+		getSetting := func(key, fallback string) string {
+			var v string
+			if err := settingsDB.QueryRow("SELECT value FROM jellyfin WHERE key=?", key).Scan(&v); err == nil && v != "" {
+				return v
+			}
+			return fallback
+		}
+		state.ShowIcons = getSetting("uiShowIcons", "true") == "true"
+		state.TextMode = getSetting("uiTextMode", "text")
+		state.ShowTagline = getSetting("uiShowTagline", "true") == "true"
+		state.ShowPlot = getSetting("uiShowPlot", "false") == "true"
+		state.ShowBoth = getSetting("uiShowBoth", "false") == "true"
+		if v, err := strconv.Atoi(getSetting("uiTaglineDuration", "5")); err == nil {
+			state.TaglineDuration = v
+		} else {
+			state.TaglineDuration = 5
+		}
+		state.ShowActorNames = getSetting("uiShowActorNames", "true") == "true"
+		state.ShowActorBubbles = getSetting("uiShowActorBubbles", "false") == "true"
+		state.Type2d3dMode = getSetting("uiType2d3dMode", "both")
+		if v, err := strconv.Atoi(getSetting("uiType2d3dSwapTime", "5")); err == nil {
+			state.Type2d3dSwapTime = v
+		} else {
+			state.Type2d3dSwapTime = 5
+		}
+	}
 	dbPath := filepath.Join(a.configDir, "metadata.db")
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -146,6 +188,23 @@ func (a *App) GetState() DisplayState {
 	}
 	if actorImages != "" {
 		state.ActorImages = actorImages
+		// Load actor images as base64 data URLs
+		var paths []string
+		json.Unmarshal([]byte(actorImages), &paths)
+		var dataURLs []string
+		for _, p := range paths {
+			fullPath := p
+			if !filepath.IsAbs(p) {
+				fullPath = filepath.Join(a.configDir, p)
+			}
+			if data, err := os.ReadFile(fullPath); err == nil {
+				dataURLs = append(dataURLs, "data:image/jpeg;base64,"+base64.StdEncoding.EncodeToString(data))
+			}
+		}
+		if len(dataURLs) > 0 {
+			b, _ := json.Marshal(dataURLs)
+			state.ActorImagesData = string(b)
+		}
 	}
 	state.Title = title
 	state.Tagline = tagline
