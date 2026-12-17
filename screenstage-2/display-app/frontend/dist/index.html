@@ -126,6 +126,7 @@
   <div id="bg" style="position:absolute;inset:0;z-index:0;background:#050505 center/cover no-repeat;pointer-events:none;display:none"></div>
   <div class="poster" id="poster" style="position:relative;z-index:1">
     <div id="actorBubblesLeft" style="position:absolute;left:0;top:0;display:none;flex-direction:column;gap:1vh;align-items:center;z-index:2"></div><div id="actorBubblesRight" style="position:absolute;right:0;top:0;display:none;flex-direction:column;gap:1vh;align-items:center;z-index:2"></div>
+    <div id="directorBubbles" style="position:absolute;left:0;top:0;display:none;flex-direction:column;gap:0.5vh;align-items:center;z-index:3"></div>
   </div>
   <section class="info" style="position:relative;z-index:1">
     <!-- Green: Title/logo/clearart at top -->
@@ -316,6 +317,7 @@ async function refresh() {
     // Actor bubbles
     const bubblesLeftEl = document.getElementById('actorBubblesLeft');
     const bubblesRightEl = document.getElementById('actorBubblesRight');
+    const directorBubblesEl = document.getElementById('directorBubbles');
     if (state.ShowActorBubbles && state.ActorImagesData) {
       try {
         const actors = JSON.parse(state.ActorImagesData);
@@ -364,6 +366,27 @@ async function refresh() {
     } else {
       bubblesLeftEl.style.display = 'none';
       bubblesRightEl.style.display = 'none';
+    }
+    
+    // Director bubbles
+    if (state.ShowActorBubbles && state.DirectorImagesData) {
+      try {
+        const directorImgs = JSON.parse(state.DirectorImagesData);
+        const directorNames = (state.Directors || '').split(', ');
+        let directorHtml = '';
+        directorImgs.forEach((src, i) => {
+          const name = directorNames[i] || '';
+          directorHtml += '<div style="text-align:center"><img src="' + src + '" style="width:clamp(32px,6vh,64px);height:clamp(32px,6vh,64px);border-radius:50%;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.5)" /><div style="font-size:clamp(7px,1vw,12px);color:#aaa;margin-top:2px;text-shadow:0 1px 3px rgba(0,0,0,.8)">Director</div><div style="font-size:clamp(8px,1.2vw,14px);color:#ddd;margin-top:1px;text-shadow:0 1px 3px rgba(0,0,0,.8)">' + name + '</div></div>';
+        });
+        directorBubblesEl.innerHTML = directorHtml;
+        directorBubblesEl.style.display = 'flex';
+        // Position director at top-left of poster
+        const pc = document.getElementById('poster');
+        directorBubblesEl.style.top = '10px';
+        directorBubblesEl.style.left = '10px';
+      } catch(e) { directorBubblesEl.style.display = 'none'; }
+    } else {
+      directorBubblesEl.style.display = 'none';
     }
     const typeEl = document.getElementById('type3d');
     const typeEl2 = document.getElementById('type3d2');
