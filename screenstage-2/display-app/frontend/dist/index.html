@@ -254,9 +254,13 @@ async function refresh() {
         msEl.style.display = 'none';
       }
     }
+    if (!showIcons) {
+      typeEl.style.display = 'none';
+      typeEl2.style.display = 'none';
+    }
     const ratingEl = document.getElementById('rating');
     const ratingVal = (state.Rating || '').trim();
-    if (!ratingVal) {
+    if (!ratingVal || !showIcons) {
       ratingEl.style.display = 'none';
     } else {
       ratingEl.style.display = 'inline-block';
@@ -272,7 +276,7 @@ async function refresh() {
       ratingEl.alt = ratingVal;
     }
     const arEl = document.getElementById('aspectRatio');
-    if (state.AspectRatio) {
+    if (state.AspectRatio && showIcons) {
       const arFolder = (state.MediaType === 'Series' || state.MediaType === 'Episode') ? 'TV' : 'Movie';
       arEl.src = 'images/Aspect_Ratios/' + arFolder + '/' + state.AspectRatio + '_1';
       arEl.style.display = 'inline-block';
@@ -280,7 +284,7 @@ async function refresh() {
       arEl.style.display = 'none';
     }
     const afEl = document.getElementById('audioFormat');
-    if (state.AudioFormat) {
+    if (state.AudioFormat && showIcons) {
       afEl.src = 'images/Audio/' + state.AudioFormat + '.svg';
       afEl.style.display = 'inline-block';
     } else {
@@ -315,8 +319,8 @@ async function refresh() {
     } else {
       mtEl.src = 'images/Type/MOVIE.svg';
     }
-    mtEl.style.display = 'inline-block';
-    mtEl.style.display = 'inline-block';
+    mtEl.style.display = showIcons ? 'inline-block' : 'none';
+    mtEl.style.display = showIcons ? 'inline-block' : 'none';
     const isPlaying = (state.DurationMs || 0) > 0;
     document.getElementById('barWrap').style.display = isPlaying ? 'block' : 'none';
     document.getElementById('time').style.display = isPlaying ? 'block' : 'none';
