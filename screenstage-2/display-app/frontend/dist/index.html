@@ -18,12 +18,14 @@
 </style>
 </head>
 <body>
-<main id="main" style="display:none">
-  <div class="poster" id="poster"></div>
-  <section class="info">
+<main id="main" style="display:none;position:relative">
+  <div id="bg" style="position:absolute;inset:0;z-index:0;background:#050505 center/cover no-repeat;pointer-events:none;display:none"></div>
+  <div class="poster" id="poster" style="position:relative;z-index:1"></div>
+  <section class="info" style="position:relative;z-index:1">
     <img id="logo" style="max-height:8vh;max-width:60%;margin:.2em 0;display:none" alt="" />
     <img id="clearart" style="max-height:6vh;max-width:60%;margin:.2em 0;display:none" alt="" />
     <h1 id="title"></h1>
+    <p id="year" style="display:none;font-size:clamp(12px,1.6vw,24px);color:#94a3b8;margin:.1em 0"></p>
     <p id="tagline"></p>
     <div id="actorBubbles" style="display:flex;gap:1vw;flex-wrap:wrap;margin:.5em 0"></div>
     <div class="meta" style="justify-content:space-between;width:100%">
@@ -72,13 +74,51 @@ async function refresh() {
     const clearartEl = document.getElementById('clearart');
     const titleEl = document.getElementById('title');
     const textMode = state.TextMode || 'text';
+    let displayTitle = state.Title || '';
+    if (state.TrimYear) {
+      displayTitle = displayTitle.replace(/\s*\(\d{4}\)\s*$/, '').replace(/\s*\d{4}\s*$/, '');
+    }
     if (textMode === 'logo' && state.Logo) {
       logoEl.src = state.Logo; logoEl.style.display = 'block'; titleEl.style.display = 'none';
     } else if (textMode === 'clearart' && state.ClearArt) {
       clearartEl.src = state.ClearArt; clearartEl.style.display = 'block'; titleEl.style.display = 'none'; logoEl.style.display = 'none';
     } else {
       logoEl.style.display = 'none'; clearartEl.style.display = 'none'; titleEl.style.display = 'block';
-      titleEl.textContent = state.Title || '';
+      titleEl.textContent = displayTitle;
+    }
+    // Release year
+    const yearEl = document.getElementById('year');
+    if (state.ShowYear && state.Year) {
+      yearEl.textContent = state.Year;
+      yearEl.style.display = 'block';
+    } else {
+      yearEl.style.display = 'none';
+    }
+    // Background show/blur
+    const bgEl = document.getElementById('bg');
+    const mainEl = document.getElementById('main');
+    if (state.ShowBackground && state.Backdrop) {
+      bgEl.style.backgroundImage = "url('" + state.Backdrop + "')";
+      bgEl.style.display = 'block';
+      const blur = state.BgBlur || 0;
+      bgEl.style.filter = blur > 0 ? 'blur(' + (blur/5) + 'px)' : 'none';
+      mainEl.style.backgroundImage = 'none';
+    } else {
+      bgEl.style.display = 'none';
+      bgEl.style.backgroundImage = 'none';
+      if (state.Backdrop) {
+        mainEl.style.backgroundImage = "url('" + state.Backdrop + "')";
+      } else {
+        mainEl.style.backgroundImage = 'none';
+      }
+    }
+    // Poster shadow
+    const posterEl = document.getElementById('poster');
+    const shadow = state.PosterShadow || 0;
+    if (shadow > 0) {
+      posterEl.style.boxShadow = '0 ' + Math.round(shadow/10) + 'px ' + Math.round(shadow/2) + 'px rgba(0,0,0,' + (shadow/100).toFixed(2) + ')';
+    } else {
+      posterEl.style.boxShadow = 'none';
     }
     // Tagline & Plot
     const taglineEl = document.getElementById('tagline');
@@ -237,11 +277,7 @@ async function refresh() {
     if (state.Poster) {
       document.getElementById('poster').style.backgroundImage = "url('" + state.Poster + "')";
     }
-    if (state.Backdrop) {
-      document.getElementById('main').style.backgroundImage = "url('" + state.Backdrop + "')";
-    } else {
-      document.getElementById('main').style.backgroundImage = 'none';
-    }
+    // backdrop handled by background layer above
     // rotation
     const rot = state.Rotation || 'normal';
     let transform = 'none';
