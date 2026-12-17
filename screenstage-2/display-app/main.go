@@ -91,6 +91,8 @@ func main() {
 					w.Header().Set("Content-Type", "image/png")
 				} else if strings.HasSuffix(path, ".jpg") || strings.HasSuffix(path, ".jpeg") {
 					w.Header().Set("Content-Type", "image/jpeg")
+				} else if strings.HasSuffix(path, ".svg") {
+					w.Header().Set("Content-Type", "image/svg+xml")
 				}
 				fmt.Println("HANDLER: path=", path, "content-type=", w.Header().Get("Content-Type"), "datalen=", len(data))
 				w.Write(data)
