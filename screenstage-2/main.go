@@ -62,6 +62,8 @@ func init() {
 	// backgrounds folders for backdrop images
 	for _, t := range []string{"movies", "3d-movies"} {
 		os.MkdirAll(filepath.Join(dataDir, "posters", t, "backgrounds"), 0755)
+		// actor images folder
+		os.MkdirAll(filepath.Join(dataDir, "posters", t, "actors"), 0755)
 	}
 	if v := os.Getenv("KM_PLUGIN_PORT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
@@ -90,7 +92,7 @@ func main() {
 	defer metadataDB.Close()
 	metadataDB.Exec("PRAGMA journal_mode=WAL")
 	metadataDB.Exec("PRAGMA busy_timeout=5000")
-	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, aspect_ratio TEXT, audio_format TEXT, media_type TEXT, has_2d INTEGER NOT NULL DEFAULT 0, has_3d INTEGER NOT NULL DEFAULT 0, community_rating REAL, last_synced INTEGER NOT NULL);
+	schema := `CREATE TABLE IF NOT EXISTS movies (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, library_type TEXT NOT NULL, title TEXT NOT NULL, tagline TEXT, year INTEGER, official_rating TEXT, studio TEXT, actors_json TEXT, runtime_ticks INTEGER, poster_path TEXT, backdrop_path TEXT, logo_path TEXT, clearart_path TEXT, actor_images TEXT, is_3d INTEGER NOT NULL DEFAULT 0, video_3d_format TEXT, aspect_ratio TEXT, audio_format TEXT, media_type TEXT, has_2d INTEGER NOT NULL DEFAULT 0, has_3d INTEGER NOT NULL DEFAULT 0, community_rating REAL, last_synced INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, item_id TEXT, position_ticks INTEGER, runtime_ticks INTEGER, is_paused INTEGER, last_updated INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_log (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at INTEGER, completed_at INTEGER, items_synced INTEGER, posters_downloaded INTEGER, status TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, user_name TEXT, device_name TEXT, client TEXT, started_at INTEGER, duration INTEGER, is_paused INTEGER, is_transcoding INTEGER, play_method TEXT);`
@@ -115,6 +117,18 @@ CREATE TABLE IF NOT EXISTS now_playing (id TEXT, title TEXT, poster_path TEXT, u
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN has_3d INTEGER NOT NULL DEFAULT 0")
 	// migrate: add community_rating column if missing
 	metadataDB.Exec("ALTER TABLE movies ADD COLUMN community_rating REAL")
+	// migrate: add logo_path column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN logo_path TEXT")
+	// migrate: add clearart_path column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN clearart_path TEXT")
+	// migrate: add actor_images column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN actor_images TEXT")
+	// migrate: add logo_path column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN logo_path TEXT")
+	// migrate: add clearart_path column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN clearart_path TEXT")
+	// migrate: add actor_images column if missing
+	metadataDB.Exec("ALTER TABLE movies ADD COLUMN actor_images TEXT")
 
 	// settings database (ScreenStage.db) with per-service tables
 	settingsDB, err = sql.Open("sqlite", filepath.Join(dataDir, "ScreenStage.db"))
@@ -552,7 +566,83 @@ func syncData() error {
 				}
 			}
 		}
-		// actors
+		// download logo image if missing
+		logoPath := filepath.Join(dataDir, "posters", lib.typ, "logos", id+".png")
+		if _, err := os.Stat(logoPath); os.IsNotExist(err) {
+			if _, ok := item["ImageTags"].(map[string]any)["Logo"]; ok {
+				logoURL := fmt.Sprintf("%s/Items/%s/Images/Logo?api_key=%s&quality=90", strings.TrimRight(c.JellyfinURL, "/"), id, c.APIKey)
+				resp, err := httpClient.Get(logoURL)
+				if err == nil && resp.StatusCode == 200 {
+					os.MkdirAll(filepath.Join(dataDir, "posters", lib.typ, "logos"), 0755)
+					f, err := os.Create(logoPath)
+					if err == nil {
+						io.Copy(f, resp.Body)
+						f.Close()
+					}
+					resp.Body.Close()
+				} else if resp != nil {
+					resp.Body.Close()
+				}
+			} else {
+				logoPath = ""
+			}
+		}
+		// download clearart (Art) image if missing
+		clearartPath := filepath.Join(dataDir, "posters", lib.typ, "clearart", id+".png")
+		if _, err := os.Stat(clearartPath); os.IsNotExist(err) {
+			if _, ok := item["ImageTags"].(map[string]any)["Art"]; ok {
+				artURL := fmt.Sprintf("%s/Items/%s/Images/Art?api_key=%s&quality=90", strings.TrimRight(c.JellyfinURL, "/"), id, c.APIKey)
+				resp, err := httpClient.Get(artURL)
+				if err == nil && resp.StatusCode == 200 {
+					os.MkdirAll(filepath.Join(dataDir, "posters", lib.typ, "clearart"), 0755)
+					f, err := os.Create(clearartPath)
+					if err == nil {
+						io.Copy(f, resp.Body)
+						f.Close()
+					}
+					resp.Body.Close()
+				} else if resp != nil {
+					resp.Body.Close()
+				}
+			} else {
+				clearartPath = ""
+			}
+		}
+		// download actor images
+		actorImages := []string{}
+		if people, ok := item["People"].([]any); ok {
+			os.MkdirAll(filepath.Join(dataDir, "posters", lib.typ, "actors"), 0755)
+			for _, p := range people {
+				pm, _ := p.(map[string]any)
+				if t, _ := pm["Type"].(string); t == "Actor" || t == "Actress" {
+					if _, ok := pm["Name"].(string); ok {
+						if actorID, ok := pm["Id"].(string); ok {
+							actorPath := filepath.Join(dataDir, "posters", lib.typ, "actors", actorID+".jpg")
+							if _, err := os.Stat(actorPath); os.IsNotExist(err) {
+								actorURL := fmt.Sprintf("%s/Items/%s/Images/Primary?api_key=%s&quality=90", strings.TrimRight(c.JellyfinURL, "/"), actorID, c.APIKey)
+								resp, err := httpClient.Get(actorURL)
+								if err == nil && resp.StatusCode == 200 {
+									f, err := os.Create(actorPath)
+									if err == nil {
+										io.Copy(f, resp.Body)
+										f.Close()
+									}
+									resp.Body.Close()
+								} else if resp != nil {
+									resp.Body.Close()
+								}
+							}
+							actorImages = append(actorImages, actorPath)
+							if len(actorImages) >= 5 {
+								break
+							}
+						}
+					}
+				}
+			}
+		}
+		actorImagesJSON, _ := json.Marshal(actorImages)
+		// actors list (names)
 		actors := []string{}
 		if people, ok := item["People"].([]any); ok {
 			for _, p := range people {
@@ -568,6 +658,13 @@ func syncData() error {
 			}
 		}
 		actorsJSON, _ := json.Marshal(actors)
+		// make logo/clearart paths relative if files don't exist
+		if _, err := os.Stat(logoPath); err != nil {
+			logoPath = ""
+		}
+		if _, err := os.Stat(clearartPath); err != nil {
+			clearartPath = ""
+		}
 		tagline := ""
 		if tags, ok := item["Taglines"].([]any); ok && len(tags) > 0 {
 			tagline, _ = tags[0].(string)
@@ -660,8 +757,8 @@ func syncData() error {
 		if cr, ok := item["CommunityRating"].(float64); ok {
 			communityRating = cr
 		}
-		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,is_3d,video_3d_format,aspect_ratio,audio_format,media_type,has_2d,has_3d,community_rating,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, is3D, video3DFormat, aspectRatio, audioFormat, mediaType, 0, 0, communityRating, time.Now().UnixMilli())
+		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,logo_path,clearart_path,actor_images,is_3d,video_3d_format,aspect_ratio,audio_format,media_type,has_2d,has_3d,community_rating,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, logoPath, clearartPath, string(actorImagesJSON), is3D, video3DFormat, aspectRatio, audioFormat, mediaType, 0, 0, communityRating, time.Now().UnixMilli())
 		count++
 		syncMu.Lock()
 		syncPercent = (i + 1) * 100 / total

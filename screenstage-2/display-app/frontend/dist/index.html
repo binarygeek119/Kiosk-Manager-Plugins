@@ -21,8 +21,11 @@
 <main id="main" style="display:none">
   <div class="poster" id="poster"></div>
   <section class="info">
+    <img id="logo" style="max-height:8vh;max-width:60%;margin:.2em 0;display:none" alt="" />
+    <img id="clearart" style="max-height:6vh;max-width:60%;margin:.2em 0;display:none" alt="" />
     <h1 id="title"></h1>
     <p id="tagline"></p>
+    <div id="actorBubbles" style="display:flex;gap:1vw;flex-wrap:wrap;margin:.5em 0"></div>
     <div class="meta" style="justify-content:space-between;width:100%">
       <div style="display:flex;gap:2vw;flex-wrap:wrap;align-items:center">
         <p id="actors"></p>
@@ -56,10 +59,44 @@ async function refresh() {
     }
     document.getElementById('empty').style.display='none';
     document.getElementById('main').style.display='grid';
-    document.getElementById('title').textContent = state.Title || '';
+    const logoEl = document.getElementById('logo');
+    const clearartEl = document.getElementById('clearart');
+    const titleEl = document.getElementById('title');
+    if (state.Logo) {
+      logoEl.src = state.Logo;
+      logoEl.style.display = 'block';
+      titleEl.style.display = 'none';
+    } else {
+      logoEl.style.display = 'none';
+      titleEl.style.display = 'block';
+      titleEl.textContent = state.Title || '';
+    }
+    if (state.ClearArt) {
+      clearartEl.src = state.ClearArt;
+      clearartEl.style.display = 'block';
+    } else {
+      clearartEl.style.display = 'none';
+    }
     document.getElementById('tagline').textContent = state.Tagline || '';
     document.getElementById('actors').textContent = 'Actors: ' + (state.Actors || '');
     document.getElementById('studio').textContent = 'Studio: ' + (state.Studio || '');
+    // Actor bubbles
+    const bubblesEl = document.getElementById('actorBubbles');
+    if (state.ActorImages) {
+      try {
+        const actors = JSON.parse(state.ActorImages);
+        const names = (state.Actors || '').split(', ');
+        let html = '';
+        actors.forEach((src, i) => {
+          const name = names[i] || '';
+          html += '<div style="text-align:center"><img src="' + src + '" style="width:clamp(32px,6vh,64px);height:clamp(32px,6vh,64px);border-radius:50%;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.5)" /><div style="font-size:clamp(8px,1.2vw,14px);color:#ddd;margin-top:2px;text-shadow:0 1px 3px rgba(0,0,0,.8)">' + name + '</div></div>';
+        });
+        bubblesEl.innerHTML = html;
+        bubblesEl.style.display = 'flex';
+      } catch(e) { bubblesEl.style.display = 'none'; }
+    } else {
+      bubblesEl.style.display = 'none';
+    }
     const typeEl = document.getElementById('type3d');
     const typeEl2 = document.getElementById('type3d2');
     if (state.Has2D && state.Has3D) {
