@@ -1349,10 +1349,67 @@ func desktopUser() string {
 	return "kiosk"
 }
 
+
+func connectedScreens() map[string]bool {
+	out, err := exec.Command("xrandr", "--query").Output()
+	if err != nil {
+		return nil
+	}
+	m := map[string]bool{}
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[1] == "connected" {
+			m[fields[0]] = true
+		}
+	}
+	return m
+}
+
+func displayRunning(screen string) bool {
+	for _, p := range listProcPids() {
+		c := readCmdline(p)
+		if strings.Contains(c, "screenstage-display") && strings.Contains(c, "--screen="+screen) {
+			return true
+		}
+	}
+	return false
+}
+
+func listProcPids() []string {
+	var out []string
+	entries, _ := os.ReadDir("/proc")
+	for _, e := range entries {
+		if e.IsDir() {
+			name := e.Name()
+			if len(name) > 0 && name[0] >= '0' && name[0] <= '9' {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
+
+func readCmdline(pid string) string {
+	data, err := os.ReadFile(filepath.Join("/proc", pid, "cmdline"))
+	if err != nil {
+		return ""
+	}
+	return strings.ReplaceAll(string(data), "\x00", " ")
+}
+
+
 func spawnDisplays() {
 	c := config()
 	log.Printf("spawnDisplays: assignments=%v", c.Assignments)
 	for screen := range c.Assignments {
+		if displayRunning(screen) {
+			log.Printf("spawnDisplays: %s already running, skipping", screen)
+			continue
+		}
+		if cs := connectedScreens(); cs != nil && !cs[screen] {
+			log.Printf("spawnDisplays: %s not connected, skipping", screen)
+			continue
+		}
 		if _, err := os.Stat(filepath.Join(dataDir, "display-closed-"+screen)); err == nil {
 			log.Printf("spawnDisplays: %s is marked closed, skipping", screen)
 			continue
@@ -1365,6 +1422,14 @@ func spawnDisplaysForce() {
 	c := config()
 	log.Printf("spawnDisplaysForce: assignments=%v", c.Assignments)
 	for screen := range c.Assignments {
+		if displayRunning(screen) {
+			log.Printf("spawnDisplaysForce: %s already running, skipping", screen)
+			continue
+		}
+		if cs := connectedScreens(); cs != nil && !cs[screen] {
+			log.Printf("spawnDisplaysForce: %s not connected, skipping", screen)
+			continue
+		}
 		os.Remove(filepath.Join(dataDir, "display-closed-"+screen))
 		spawnDisplay(screen, c)
 	}
