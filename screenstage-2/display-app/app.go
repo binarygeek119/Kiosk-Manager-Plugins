@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"net/http"
+	"net/url"
 	"image/jpeg"
 	"os"
 	"path/filepath"
@@ -71,6 +73,7 @@ type DisplayState struct {
 
 type App struct {
 	configDir    string
+	pluginPort   int
 	rotation     string
 	screen       string
 	library      string
@@ -80,8 +83,8 @@ type App struct {
 	mu           sync.Mutex
 }
 
-func NewApp(configDir, screen, rotation, library, identity string) *App {
-	return &App{configDir: configDir, screen: screen, rotation: rotation, library: library, identity: identity}
+func NewApp(configDir string, pluginPort int, screen, rotation, library, identity string) *App {
+	return &App{configDir: configDir, pluginPort: pluginPort, screen: screen, rotation: rotation, library: library, identity: identity}
 }
 
 func (a *App) GetState() DisplayState {
@@ -169,7 +172,27 @@ func (a *App) GetState() DisplayState {
 			if assign == "" {
 				assign = "movies"
 			}
-			row2 := db.QueryRow(`SELECT id, library_type, title, year, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating, logo_path, clearart_path, actor_images FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
+			// try plugin coordinator first
+			picked := ""
+			if a.pluginPort > 0 {
+				u := fmt.Sprintf("http://127.0.0.1:%d/api/display-pick?screen=%s&library=%s", a.pluginPort, url.QueryEscape(a.screen), url.QueryEscape(assign))
+				client := &http.Client{Timeout: 2 * time.Second}
+				if resp, err := client.Get(u); err == nil {
+					var pr struct {
+						ID string `json:"id"`
+					}
+					if json.NewDecoder(resp.Body).Decode(&pr) == nil && pr.ID != "" {
+						picked = pr.ID
+					}
+					resp.Body.Close()
+				}
+			}
+			var row2 *sql.Row
+			if picked != "" {
+				row2 = db.QueryRow(`SELECT id, library_type, title, year, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating, logo_path, clearart_path, actor_images FROM movies WHERE id=?`, picked)
+			} else {
+				row2 = db.QueryRow(`SELECT id, library_type, title, year, tagline, actors_json, studio, official_rating, runtime_ticks, backdrop_path, is_3d, aspect_ratio, audio_format, media_type, has_2d, has_3d, community_rating, logo_path, clearart_path, actor_images FROM movies WHERE library_type=? ORDER BY RANDOM() LIMIT 1`, assign)
+			}
 			var rt int64
 			if err := row2.Scan(&id, &libType, &title, &year, &tagline, &actorsJSON, &studio, &rating, &rt, &backdropPath, &is3D, &aspectRatio, &audioFormat, &mediaType, &has2D, &has3D, &communityRating, &logoPath, &clearartPath, &actorImages); err != nil {
 				a.mu.Unlock()

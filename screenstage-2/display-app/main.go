@@ -23,7 +23,8 @@ import (
 var assets embed.FS
 
 var (
-	configDir string
+	configDir  string
+	pluginPort int
 	screen    string
 	rotation  string
 	library   string
@@ -36,6 +37,7 @@ var (
 
 func main() {
 	flag.StringVar(&configDir, "config-dir", "/var/lib/kiosk-manager/plugins/config", "config directory")
+	flag.IntVar(&pluginPort, "plugin-port", 9890, "plugin port")
 	flag.StringVar(&screen, "screen", "default", "screen name")
 	flag.StringVar(&rotation, "rotation", "normal", "rotation")
 	flag.StringVar(&library, "library", "movies", "library type")
@@ -46,7 +48,7 @@ func main() {
 	flag.IntVar(&height, "height", 1080, "height")
 	flag.Parse()
 
-	app := NewApp(configDir, screen, rotation, library, identity)
+	app := NewApp(configDir, pluginPort, screen, rotation, library, identity)
 
 	err := wails.Run(&options.App{
 		Title:       "ScreenStage 2 - " + screen,

@@ -44,6 +44,7 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
   <button class="tab" data-tab="showing">Now Showing</button>
   <button class="tab" data-tab="playing">Now Playing</button>
   <button class="tab" data-tab="showtimes">Showtimes</button>
+  <button class="tab" data-tab="sync">Sync</button>
 </div>
 
 <!-- Media Server Tab -->
@@ -168,6 +169,21 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
   </section>
 </div>
 
+<!-- Sync Tab -->
+<div class="panel" id="tab-sync">
+  <section>
+    <h2 style="margin-top:0">Sync Displays</h2>
+    <p style="color:#94a3b8;font-size:.9rem">Coordinate multiple displays. Requires more than one display assigned.</p>
+    <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="syncEnabled"/> Enable sync across displays</label>
+    <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="syncAvoidDuplicates" checked/> Prevent duplicate posters across displays</label>
+    <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="syncShowSeries" checked/> Show series together (e.g. Back to the Future 1/2/3)</label>
+    <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="syncShowRelated"/> Show related movies together (e.g. Iron Man & Avengers)</label>
+    <div class="row" style="margin-top:12px">
+      <button onclick="save()">Save Settings</button>
+    </div>
+  </section>
+</div>
+
 <script>
 let selectedMovies=[],selectedThree=[];
 
@@ -213,8 +229,12 @@ async function init(){
   document.getElementById('uiBgBlur').value=s.uiBgBlur||0;
   document.getElementById('uiPosterShadow').value=s.uiPosterShadow||0;
   document.getElementById('uiPosterDuration').value=s.uiPosterDuration||60;
+  document.getElementById('syncEnabled').checked=s.syncEnabled==='true';
+  document.getElementById('syncAvoidDuplicates').checked=s.syncAvoidDuplicates!=='false';
+  document.getElementById('syncShowSeries').checked=s.syncShowSeries!=='false';
+  document.getElementById('syncShowRelated').checked=s.syncShowRelated==='true';
 }
-async function save(){document.getElementById('status').textContent='Saving...';const ml=Array.from(document.querySelectorAll('#movieLibs input[type=checkbox]:checked')).map(c=>c.value);const tl=Array.from(document.querySelectorAll('#threeLibs input[type=checkbox]:checked')).map(c=>c.value);try{const r=await fetch('/plugins/screenstage-2/proxy/api/save-settings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value,movieLibrary:ml,threeDLibrary:tl,playbackUsers:playbackUsers.value,playbackDevices:playbackDevices.value,uiShowIcons:document.getElementById('uiShowIcons').checked,uiTextMode:document.getElementById('uiTextMode').value,uiShowTagline:document.getElementById('uiShowTagline').checked,uiShowPlot:document.getElementById('uiShowPlot').checked,uiShowBoth:document.getElementById('uiShowBoth').checked,uiTaglineDuration:document.getElementById('uiTaglineDuration').value,uiShowActorNames:document.getElementById('uiShowActorNames').checked,uiShowActorBubbles:document.getElementById('uiShowActorBubbles').checked,uiType2d3dMode:document.getElementById('uiType2d3dMode').value,uiType2d3dSwapTime:document.getElementById('uiType2d3dSwapTime').value,uiTrimYear:document.getElementById('uiTrimYear').checked,uiShowYear:document.getElementById('uiShowYear').checked,uiShowBackground:document.getElementById('uiShowBackground').checked,uiBgBlur:document.getElementById('uiBgBlur').value,uiPosterShadow:document.getElementById('uiPosterShadow').value,uiPosterDuration:document.getElementById('uiPosterDuration').value})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();document.getElementById('status').textContent=d.message||'Saved';document.getElementById('status2').textContent=d.message||'Saved'}catch(e){document.getElementById('status').textContent='Save failed: '+e;document.getElementById('status2').textContent='Save failed: '+e}}
+async function save(){document.getElementById('status').textContent='Saving...';const ml=Array.from(document.querySelectorAll('#movieLibs input[type=checkbox]:checked')).map(c=>c.value);const tl=Array.from(document.querySelectorAll('#threeLibs input[type=checkbox]:checked')).map(c=>c.value);try{const r=await fetch('/plugins/screenstage-2/proxy/api/save-settings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value,movieLibrary:ml,threeDLibrary:tl,playbackUsers:playbackUsers.value,playbackDevices:playbackDevices.value,uiShowIcons:document.getElementById('uiShowIcons').checked,uiTextMode:document.getElementById('uiTextMode').value,uiShowTagline:document.getElementById('uiShowTagline').checked,uiShowPlot:document.getElementById('uiShowPlot').checked,uiShowBoth:document.getElementById('uiShowBoth').checked,uiTaglineDuration:document.getElementById('uiTaglineDuration').value,uiShowActorNames:document.getElementById('uiShowActorNames').checked,uiShowActorBubbles:document.getElementById('uiShowActorBubbles').checked,uiType2d3dMode:document.getElementById('uiType2d3dMode').value,uiType2d3dSwapTime:document.getElementById('uiType2d3dSwapTime').value,uiTrimYear:document.getElementById('uiTrimYear').checked,uiShowYear:document.getElementById('uiShowYear').checked,uiShowBackground:document.getElementById('uiShowBackground').checked,uiBgBlur:document.getElementById('uiBgBlur').value,uiPosterShadow:document.getElementById('uiPosterShadow').value,uiPosterDuration:document.getElementById('uiPosterDuration').value,syncEnabled:document.getElementById('syncEnabled').checked,syncAvoidDuplicates:document.getElementById('syncAvoidDuplicates').checked,syncShowSeries:document.getElementById('syncShowSeries').checked,syncShowRelated:document.getElementById('syncShowRelated').checked})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();document.getElementById('status').textContent=d.message||'Saved';document.getElementById('status2').textContent=d.message||'Saved'}catch(e){document.getElementById('status').textContent='Save failed: '+e;document.getElementById('status2').textContent='Save failed: '+e}}
 async function loadLibraries(){document.getElementById('status').textContent='Loading libraries...';try{const r=await fetch('/plugins/screenstage-2/proxy/api/libraries',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();const movieBox=document.getElementById('movieLibs');const threeBox=document.getElementById('threeLibs');movieBox.innerHTML='';threeBox.innerHTML='';
 (d.libraries||[]).forEach(x=>{
   const mkSwitch=(box,checked)=>{
