@@ -29,11 +29,69 @@
   @keyframes marquee{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
   .bar{height:8px;background:#444;border-radius:8px}
   .fill{height:100%;background:#39d98a;border-radius:8px}
-  #stars img{height:calc(clamp(16px,3vh,32px)*var(--auto-scale)*var(--global-scale)*var(--stars-scale))}
-  .mpa-img{height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem}
-  .empty{display:grid;place-items:center;height:100%;font-size:2rem}
-  #tagline.scroll{display:inline-block;white-space:nowrap;animation:marquee 12s linear infinite}
-  @keyframes marquee{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
+  
+  /* New layout sections */
+  .title-row{
+    background: rgba(0, 255, 0, 0.1);
+    padding: calc(var(--element-padding)*0.5rem);
+    margin-bottom: calc(var(--element-padding)*0.3rem);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 60px;
+  }
+  .title-row h1{
+    margin: 0;
+    text-align: center;
+  }
+  .title-row img{
+    max-height: 80px;
+    margin: 0 1rem;
+  }
+  
+  .tagline-row{
+    background: rgba(255, 165, 0, 0.1);
+    padding: calc(var(--element-padding)*0.3rem);
+    margin-bottom: calc(var(--element-padding)*0.3rem);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+  }
+  .tagline-row p{
+    margin: 0;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  .metadata-row{
+    background: rgba(255, 0, 0, 0.05);
+    padding: calc(var(--element-padding)*0.5rem);
+    margin-bottom: calc(var(--element-padding)*0.3rem);
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: calc(var(--element-padding)*0.3rem);
+  }
+  .metadata-row p{
+    margin: 0;
+  }
+  
+  .icons-row{
+    background: rgba(0, 0, 255, 0.1);
+    padding: calc(var(--element-padding)*0.5rem);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1vw;
+    min-height: 50px;
+  }
 </style>
 </head>
 <body>
@@ -43,27 +101,38 @@
     <div id="actorBubblesLeft" style="position:absolute;left:0;top:0;display:none;flex-direction:column;gap:1vh;align-items:center;z-index:2"></div><div id="actorBubblesRight" style="position:absolute;right:0;top:0;display:none;flex-direction:column;gap:1vh;align-items:center;z-index:2"></div>
   </div>
   <section class="info" style="position:relative;z-index:1">
-    <img id="logo" style="max-width:60%;margin:.2em 0;display:none" alt="" />
-    <img id="clearart" style="max-width:60%;margin:.2em 0;display:none" alt="" />
-    <h1 id="title"></h1>
-    <p id="year" style="display:none;font-size:clamp(12px,1.6vw,24px);color:#94a3b8;margin:.1em 0"></p>
-    <p id="tagline"></p>
-    <div class="meta" style="justify-content:space-between;width:100%">
-      <div style="display:flex;gap:2vw;flex-wrap:wrap;align-items:center">
-        <p id="actors"></p>
-        <p id="studio"></p>
-        <img id="type3d" style="height:clamp(24px,4vh,48px);vertical-align:middle" alt="" />
-        <img id="type3d2" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.25rem;display:none" alt="" />
-        <img id="mediaType" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
-        <span id="stars" style="display:inline-flex;gap:2px;margin-left:.5rem"></span>
-      </div>
-      <div style="display:flex;gap:.5rem;align-items:center">
-        <img id="rating" class="mpa-img" alt="" style="display:none" />
-        <img id="aspectRatio" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
-        <img id="audioFormat" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
-        <img id="mediaServer" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
-      </div>
+    <!-- Green: Title/logo/clearart at top -->
+    <div class="title-row">
+      <img id="logo" style="max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;display:none" alt="" />
+      <img id="clearart" style="max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;display:none" alt="" />
+      <h1 id="title"></h1>
+      <p id="year" style="display:none;font-size:clamp(12px,1.6vw,24px);color:#94a3b8;margin:.1em 0"></p>
     </div>
+    
+    <!-- Orange: Tagline/plot - single scrolling line -->
+    <div class="tagline-row">
+      <p id="tagline"></p>
+    </div>
+    
+    <!-- Red area: Studio, actors, and other metadata -->
+    <div class="metadata-row">
+      <p id="studio"></p>
+      <p id="actors"></p>
+    </div>
+    
+    <!-- Blue: Icons row at bottom -->
+    <div class="icons-row">
+      <img id="rating" class="mpa-img" alt="" style="display:none" />
+      <img id="aspectRatio" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
+      <img id="audioFormat" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
+      <img id="type3d" style="height:clamp(24px,4vh,48px);vertical-align:middle" alt="" />
+      <img id="type3d2" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.25rem;display:none" alt="" />
+      <img id="mediaType" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
+      <span id="stars" style="display:inline-flex;gap:2px;margin-left:.5rem"></span>
+      <img id="mediaServer" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
+    </div>
+    
+    <!-- Progress bar and time -->
     <div class="bar" id="barWrap"><div class="fill" id="fill"></div></div>
     <p id="time"></p>
     <p id="identity" style="font-size:clamp(12px,1.4vw,20px);color:#94a3b8"></p>
