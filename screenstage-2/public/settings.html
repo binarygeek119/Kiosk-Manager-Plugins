@@ -133,33 +133,33 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
     <label>Swap interval (seconds) <input id="uiType2d3dSwapTime" type="number" min="1" max="60" value="5" style="width:80px"></label>
     <h3>Background</h3>
     <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiShowBackground" checked/> Show background image</label>
-    <label>Background blur (0-100%, 0=off) <input id="uiBgBlur" type="range" min="0" max="100" value="0" style="width:160px"></label>
+    <label>Background blur (0-100%, 0=off) <input id="uiBgBlur" type="range" min="0" max="100" value="0" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBgBlurVal" style="margin-left:.5rem">0%</span></label>
     <h3>Poster</h3>
-    <label>Poster shadow (0-100%, 0=off) <input id="uiPosterShadow" type="range" min="0" max="100" value="0" style="width:160px"></label>
+    <label>Poster shadow (0-100%, 0=off) <input id="uiPosterShadow" type="range" min="0" max="100" value="0" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiPosterShadowVal" style="margin-left:.5rem">0%</span></label>
     <h3>Poster Rotation</h3>
     <label>Display each poster for (seconds) <input id="uiPosterDuration" type="number" min="1" max="3600" value="60" style="width:80px"></label>
 
     <h3>Textures & Dim</h3>
     <label>Poster texture <select id="uiPosterTexture"><option value="">None</option><option value="white-cardboard-2k.jpg">White Cardboard</option><option value="handmade-cotton-paper-2k.jpg">Cotton Paper</option><option value="rough-watercolor-paper-2k.jpg">Watercolor Paper</option><option value="stained-old-parchment-2k.jpg">Parchment</option><option value="crumpled-white-paper-2k.jpg">Crumpled Paper</option></select></label>
-    <label>Poster texture strength (%) <input id="uiPosterTextureStrength" type="range" min="0" max="100" value="50" style="width:160px"></label>
-    <label>Poster dim (%) <input id="uiPosterDim" type="range" min="0" max="100" value="0" style="width:160px"></label>
+    <label>Poster texture strength (%) <input id="uiPosterTextureStrength" type="range" min="0" max="100" value="50" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiPosterTextureStrengthVal" style="margin-left:.5rem">50%</span></label>
+    <label>Poster dim (%) <input id="uiPosterDim" type="range" min="0" max="100" value="0" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiPosterDimVal" style="margin-left:.5rem">0%</span></label>
     <label>Background texture <select id="uiBackgroundTexture"><option value="">None</option><option value="white-cardboard-2k.jpg">White Cardboard</option><option value="handmade-cotton-paper-2k.jpg">Cotton Paper</option><option value="rough-watercolor-paper-2k.jpg">Watercolor Paper</option><option value="stained-old-parchment-2k.jpg">Parchment</option><option value="crumpled-white-paper-2k.jpg">Crumpled Paper</option></select></label>
-    <label>Background texture strength (%) <input id="uiBackgroundTextureStrength" type="range" min="0" max="100" value="50" style="width:160px"></label>
-    <label>Background dim (%) <input id="uiBackgroundDim" type="range" min="0" max="100" value="0" style="width:160px"></label>
+    <label>Background texture strength (%) <input id="uiBackgroundTextureStrength" type="range" min="0" max="100" value="50" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBackgroundTextureStrengthVal" style="margin-left:.5rem">50%</span></label>
+    <label>Background dim (%) <input id="uiBackgroundDim" type="range" min="0" max="100" value="0" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBackgroundDimVal" style="margin-left:.5rem">0%</span></label>
 
     <h3>Layout & Scaling</h3>
-    <label>Screen margin (%) <input id="uiScreenMargin" type="range" min="0" max="20" value="4" style="width:160px"></label>
+    <label>Screen margin (%) <input id="uiScreenMargin" type="range" min="0" max="20" value="4" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiScreenMarginVal" style="margin-left:.5rem">4%</span></label>
     <label>Element padding (rem) <input id="uiElementPadding" type="number" min="0" max="4" step="0.1" value="0.5" style="width:80px"></label>
-    <label>Global scale (%) <input id="uiGlobalScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
+    <label>Global scale (%) <input id="uiGlobalScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiGlobalScaleVal" style="margin-left:.5rem">100%</span></label>
     <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiAutoFit" checked/> Auto-fit to screen</label>
     <h4>Per-element scale (%)</h4>
-    <label>Poster <input id="uiPosterScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
-    <label>Title <input id="uiTitleScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
-    <label>Tagline <input id="uiTaglineScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
-    <label>Actors <input id="uiActorsScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
-    <label>Actor bubbles <input id="uiBubblesScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
-    <label>Badges <input id="uiBadgesScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
-    <label>Stars <input id="uiStarsScale" type="range" min="50" max="200" value="100" style="width:160px"></label>
+    <label>Poster <input id="uiPosterScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiPosterScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Title <input id="uiTitleScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiTitleScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Tagline <input id="uiTaglineScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiTaglineScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Actors <input id="uiActorsScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiActorsScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Actor bubbles <input id="uiBubblesScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBubblesScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Badges <input id="uiBadgesScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBadgesScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Stars <input id="uiStarsScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiStarsScaleVal" style="margin-left:.5rem">100%</span></label>
     <div class="row" style="margin-top:12px">
       <button onclick="save()">Save Settings</button>
     </div>
@@ -267,6 +267,7 @@ async function init(){
   document.getElementById('uiBackgroundTexture').value=s.uiBackgroundTexture||'';
   document.getElementById('uiBackgroundTextureStrength').value=s.uiBackgroundTextureStrength||50;
   document.getElementById('uiBackgroundDim').value=s.uiBackgroundDim||0;
+  document.querySelectorAll('input[type=range]').forEach(el=>{const sp=document.getElementById(el.id+'Val'); if(sp) sp.textContent=el.value+'%';});
   document.getElementById('syncEnabled').checked=s.syncEnabled==='true';
   document.getElementById('syncAvoidDuplicates').checked=s.syncAvoidDuplicates!=='false';
   document.getElementById('syncShowSeries').checked=s.syncShowSeries!=='false';
