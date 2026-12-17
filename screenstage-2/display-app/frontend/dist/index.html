@@ -41,6 +41,7 @@
         <img id="rating" class="mpa-img" alt="" style="display:none" />
         <img id="aspectRatio" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
         <img id="audioFormat" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
+        <img id="mediaServer" style="height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem;display:none" alt="" />
       </div>
     </div>
     <div class="bar" id="barWrap"><div class="fill" id="fill"></div></div>
@@ -201,7 +202,7 @@ async function refresh() {
       typeEl2.style.display = 'none';
     }
     const msEl = document.getElementById('mediaServer');
-    if (state.MediaServerConnected && state.MediaServer) {
+    if (msEl && state.MediaServerConnected && state.MediaServer) {
       msEl.src = 'images/Media_Servers/' + state.MediaServer + '.svg';
       msEl.alt = state.MediaServer;
       msEl.style.display = 'inline-block';
