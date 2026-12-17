@@ -200,6 +200,14 @@ async function refresh() {
       typeEl.style.display = 'inline-block';
       typeEl2.style.display = 'none';
     }
+    const msEl = document.getElementById('mediaServer');
+    if (state.MediaServerConnected && state.MediaServer) {
+      msEl.src = 'images/Media_Servers/' + state.MediaServer + '.svg';
+      msEl.alt = state.MediaServer;
+      msEl.style.display = 'inline-block';
+    } else {
+      msEl.style.display = 'none';
+    }
     const ratingEl = document.getElementById('rating');
     const ratingVal = (state.Rating || '').trim();
     if (!ratingVal) {

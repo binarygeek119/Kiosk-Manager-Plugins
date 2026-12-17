@@ -57,7 +57,9 @@ type DisplayState struct {
 	Has3D           bool    `json:"Has3D"`
 	AspectRatio     string  `json:"AspectRatio"`
 	AudioFormat     string  `json:"AudioFormat"`
-	MediaType       string  `json:"MediaType"`
+	MediaType          string  `json:"MediaType"`
+	MediaServer        string  `json:"MediaServer"`
+	MediaServerConnected bool  `json:"MediaServerConnected"`
 	Rotation    string `json:"Rotation"`
 	HasItem     bool   `json:"HasItem"`
 	UserName    string `json:"UserName"`
@@ -121,6 +123,14 @@ func (a *App) GetState() DisplayState {
 		}
 		if v, err := strconv.Atoi(getSetting("uiPosterShadow", "0")); err == nil {
 			state.PosterShadow = v
+		}
+		// media server connection
+		u := getSetting("jellyfinUrl", "")
+		k := getSetting("apiKey", "")
+		uid := getSetting("userId", "")
+		if u != "" && k != "" && uid != "" {
+			state.MediaServer = "Jellyfin"
+			state.MediaServerConnected = true
 		}
 	}
 	dbPath := filepath.Join(a.configDir, "metadata.db")
