@@ -67,6 +67,7 @@ func main() {
 			Assets: assets,
 			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				fmt.Println("HANDLER CALLED: path=", r.URL.Path, "method=", r.Method)
+				w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
 				if r.URL.Path == "/api/state" {
 					state := app.GetState()
 					w.Header().Set("Content-Type", "application/json")
