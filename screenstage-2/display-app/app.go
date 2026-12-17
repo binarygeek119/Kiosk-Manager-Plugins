@@ -8,9 +8,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/jpeg"
 	"net/http"
 	"net/url"
-	"image/jpeg"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -22,80 +22,80 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	_ "modernc.org/sqlite"
 	_ "image/jpeg"
+	_ "modernc.org/sqlite"
 )
 
 type DisplayState struct {
-	Title           string  `json:"Title"`
-	Year            int     `json:"Year"`
-	Tagline         string  `json:"Tagline"`
-	Actors          string  `json:"Actors"`
-	Studio          string  `json:"Studio"`
-	Rating          string  `json:"Rating"`
-	CommunityRating float64 `json:"CommunityRating"`
-	Progress        int     `json:"Progress"`
-	TimeText        string  `json:"TimeText"`
-	Poster          string  `json:"Poster"`
-	Backdrop         string `json:"Backdrop"`
-	Logo             string `json:"Logo"`
-	ClearArt         string `json:"ClearArt"`
-	ActorImages      string `json:"ActorImages"`
-	ActorImagesData  string `json:"ActorImagesData"`
-	Is3D             bool   `json:"Is3D"`
-	ShowIcons        bool   `json:"ShowIcons"`
-	TextMode         string `json:"TextMode"`
-	ShowTagline      bool   `json:"ShowTagline"`
-	ShowPlot         bool   `json:"ShowPlot"`
-	ShowBoth         bool   `json:"ShowBoth"`
-	TaglineDuration  int    `json:"TaglineDuration"`
-	ShowActorNames   bool   `json:"ShowActorNames"`
-	ShowActorBubbles bool   `json:"ShowActorBubbles"`
-	Type2d3dMode     string `json:"Type2d3dMode"`
-	Type2d3dSwapTime int    `json:"Type2d3dSwapTime"`
-	TrimYear         bool   `json:"TrimYear"`
-	ShowYear         bool   `json:"ShowYear"`
-	ShowBackground   bool   `json:"ShowBackground"`
-	BgBlur           int    `json:"BgBlur"`
-	PosterShadow     int    `json:"PosterShadow"`
-	ScreenMargin     int    `json:"ScreenMargin"`
-	ElementPadding   float64 `json:"ElementPadding"`
-	GlobalScale      int    `json:"GlobalScale"`
-	AutoFit          bool   `json:"AutoFit"`
-	PosterScale      int    `json:"PosterScale"`
-	TitleScale       int    `json:"TitleScale"`
-	TaglineScale     int    `json:"TaglineScale"`
-	ActorsScale      int    `json:"ActorsScale"`
-	BubblesScale     int    `json:"BubblesScale"`
-	BadgesScale      int    `json:"BadgesScale"`
-	StarsScale       int    `json:"StarsScale"`
-	Has2D           bool    `json:"Has2D"`
-	Has3D           bool    `json:"Has3D"`
-	AspectRatio     string  `json:"AspectRatio"`
-	AudioFormat     string  `json:"AudioFormat"`
-	MediaType          string  `json:"MediaType"`
-	MediaServer        string  `json:"MediaServer"`
-	MediaServerConnected bool  `json:"MediaServerConnected"`
-	Rotation    string `json:"Rotation"`
-	HasItem     bool   `json:"HasItem"`
-	UserName    string `json:"UserName"`
-	DeviceName  string `json:"DeviceName"`
-	Identity    string `json:"Identity"`
-	StartedAt   int64  `json:"StartedAt"`
-	DurationMs  int64  `json:"DurationMs"`
+	Title                string  `json:"Title"`
+	Year                 int     `json:"Year"`
+	Tagline              string  `json:"Tagline"`
+	Actors               string  `json:"Actors"`
+	Studio               string  `json:"Studio"`
+	Rating               string  `json:"Rating"`
+	CommunityRating      float64 `json:"CommunityRating"`
+	Progress             int     `json:"Progress"`
+	TimeText             string  `json:"TimeText"`
+	Poster               string  `json:"Poster"`
+	Backdrop             string  `json:"Backdrop"`
+	Logo                 string  `json:"Logo"`
+	ClearArt             string  `json:"ClearArt"`
+	ActorImages          string  `json:"ActorImages"`
+	ActorImagesData      string  `json:"ActorImagesData"`
+	Is3D                 bool    `json:"Is3D"`
+	ShowIcons            bool    `json:"ShowIcons"`
+	TextMode             string  `json:"TextMode"`
+	ShowTagline          bool    `json:"ShowTagline"`
+	ShowPlot             bool    `json:"ShowPlot"`
+	ShowBoth             bool    `json:"ShowBoth"`
+	TaglineDuration      int     `json:"TaglineDuration"`
+	ShowActorNames       bool    `json:"ShowActorNames"`
+	ShowActorBubbles     bool    `json:"ShowActorBubbles"`
+	Type2d3dMode         string  `json:"Type2d3dMode"`
+	Type2d3dSwapTime     int     `json:"Type2d3dSwapTime"`
+	TrimYear             bool    `json:"TrimYear"`
+	ShowYear             bool    `json:"ShowYear"`
+	ShowBackground       bool    `json:"ShowBackground"`
+	BgBlur               int     `json:"BgBlur"`
+	PosterShadow         int     `json:"PosterShadow"`
+	ScreenMargin         int     `json:"ScreenMargin"`
+	ElementPadding       float64 `json:"ElementPadding"`
+	GlobalScale          int     `json:"GlobalScale"`
+	AutoFit              bool    `json:"AutoFit"`
+	PosterScale          int     `json:"PosterScale"`
+	TitleScale           int     `json:"TitleScale"`
+	TaglineScale         int     `json:"TaglineScale"`
+	ActorsScale          int     `json:"ActorsScale"`
+	BubblesScale         int     `json:"BubblesScale"`
+	BadgesScale          int     `json:"BadgesScale"`
+	StarsScale           int     `json:"StarsScale"`
+	Has2D                bool    `json:"Has2D"`
+	Has3D                bool    `json:"Has3D"`
+	AspectRatio          string  `json:"AspectRatio"`
+	AudioFormat          string  `json:"AudioFormat"`
+	MediaType            string  `json:"MediaType"`
+	MediaServer          string  `json:"MediaServer"`
+	MediaServerConnected bool    `json:"MediaServerConnected"`
+	Rotation             string  `json:"Rotation"`
+	HasItem              bool    `json:"HasItem"`
+	UserName             string  `json:"UserName"`
+	DeviceName           string  `json:"DeviceName"`
+	Identity             string  `json:"Identity"`
+	StartedAt            int64   `json:"StartedAt"`
+	DurationMs           int64   `json:"DurationMs"`
 }
 
 type App struct {
-	configDir    string
-	pluginPort   int
-	ctx          context.Context
-	rotation     string
-	screen       string
-	library      string
-	identity     string
-	idleMovieID  string
-	idleLast     time.Time
-	mu           sync.Mutex
+	configDir   string
+	pluginPort  int
+	ctx         context.Context
+	rotation    string
+	screen      string
+	library     string
+	identity    string
+	idleMovieID string
+	idleLast    time.Time
+	mu          sync.Mutex
 }
 
 func NewApp(configDir string, pluginPort int, screen, rotation, library, identity string) *App {
@@ -159,7 +159,10 @@ func (a *App) GetState() DisplayState {
 			state.GlobalScale = 100
 		}
 		state.AutoFit = getSetting("uiAutoFit", "true") == "true"
-		for _, kv := range []struct{ key string; dst *int }{
+		for _, kv := range []struct {
+			key string
+			dst *int
+		}{
 			{"uiPosterScale", &state.PosterScale},
 			{"uiTitleScale", &state.TitleScale},
 			{"uiTaglineScale", &state.TaglineScale},
@@ -179,7 +182,9 @@ func (a *App) GetState() DisplayState {
 		}
 		// media server connection / provider
 		provider := getSetting("mediaServer", "Jellyfin")
-		if provider == "" { provider = "Jellyfin" }
+		if provider == "" {
+			provider = "Jellyfin"
+		}
 		state.MediaServer = provider
 		if provider == "Jellyfin" {
 			u := getSetting("jellyfinUrl", "")
@@ -284,13 +289,19 @@ func (a *App) GetState() DisplayState {
 	}
 	// load logo/clearart/actor images
 	if logoPath.Valid && logoPath.String != "" {
-		fullPath := filepath.Join(a.configDir, logoPath.String)
+		fullPath := logoPath.String
+		if !filepath.IsAbs(fullPath) {
+			fullPath = filepath.Join(a.configDir, fullPath)
+		}
 		if data, err := os.ReadFile(fullPath); err == nil {
 			state.Logo = "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
 		}
 	}
 	if clearartPath.Valid && clearartPath.String != "" {
-		fullPath := filepath.Join(a.configDir, clearartPath.String)
+		fullPath := clearartPath.String
+		if !filepath.IsAbs(fullPath) {
+			fullPath = filepath.Join(a.configDir, fullPath)
+		}
 		if data, err := os.ReadFile(fullPath); err == nil {
 			state.ClearArt = "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
 		}
@@ -392,7 +403,10 @@ func (a *App) GetState() DisplayState {
 	}
 	// load backdrop/background image
 	if backdropPath.Valid && backdropPath.String != "" {
-		fullBackdropPath := filepath.Join(a.configDir, backdropPath.String)
+		fullBackdropPath := backdropPath.String
+		if !filepath.IsAbs(fullBackdropPath) {
+			fullBackdropPath = filepath.Join(a.configDir, fullBackdropPath)
+		}
 		if data, err := os.ReadFile(fullBackdropPath); err == nil {
 			state.Backdrop = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
 		}
@@ -421,7 +435,9 @@ func (a *App) SetContext(ctx context.Context) {
 }
 
 func (a *App) ToggleFullscreen() {
-	if a.ctx == nil { return }
+	if a.ctx == nil {
+		return
+	}
 	if runtime.WindowIsFullscreen(a.ctx) {
 		runtime.WindowUnfullscreen(a.ctx)
 	} else {
