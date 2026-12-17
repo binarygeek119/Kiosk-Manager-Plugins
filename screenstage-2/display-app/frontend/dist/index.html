@@ -235,12 +235,14 @@ async function refresh() {
       typeEl2.style.display = 'none';
     }
     const msEl = document.getElementById('mediaServer');
-    if (msEl && state.MediaServerConnected && state.MediaServer) {
-      msEl.src = 'images/Media_Servers/' + state.MediaServer + '.svg';
-      msEl.alt = state.MediaServer;
-      msEl.style.display = 'inline-block';
-    } else {
-      msEl.style.display = 'none';
+    if (msEl) {
+      if (state.MediaServerConnected && state.MediaServer) {
+        msEl.src = 'images/Media_Servers/' + state.MediaServer + '.svg';
+        msEl.alt = state.MediaServer;
+        msEl.style.display = 'inline-block';
+      } else {
+        msEl.style.display = 'none';
+      }
     }
     const ratingEl = document.getElementById('rating');
     const ratingVal = (state.Rating || '').trim();
