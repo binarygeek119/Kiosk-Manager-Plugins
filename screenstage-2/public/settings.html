@@ -150,18 +150,18 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
     <label>Background dim (%) <input id="uiBackgroundDim" type="range" min="0" max="100" value="0" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBackgroundDimVal" style="margin-left:.5rem">0%</span></label>
 
     <h3>Layout & Scaling</h3>
-    <label>Screen margin (%) <input id="uiScreenMargin" type="range" min="0" max="20" value="4" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiScreenMarginVal" style="margin-left:.5rem">4%</span></label>
+    <label>Screen margin (%) <input id="uiScreenMargin" type="range" min="0" max="100" value="4" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiScreenMarginVal" style="margin-left:.5rem">4%</span></label>
     <label>Element padding (rem) <input id="uiElementPadding" type="number" min="0" max="4" step="0.1" value="0.5" style="width:80px"></label>
-    <label>Global scale (%) <input id="uiGlobalScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiGlobalScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Global scale (%) <input id="uiGlobalScale" type="range" min="0" max="100" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiGlobalScaleVal" style="margin-left:.5rem">100%</span></label>
     <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiAutoFit" checked/> Auto-fit to screen</label>
     <h4>Per-element scale (%)</h4>
-    <label>Poster <input id="uiPosterScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiPosterScaleVal" style="margin-left:.5rem">100%</span></label>
-    <label>Title <input id="uiTitleScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiTitleScaleVal" style="margin-left:.5rem">100%</span></label>
-    <label>Tagline <input id="uiTaglineScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiTaglineScaleVal" style="margin-left:.5rem">100%</span></label>
-    <label>Actors <input id="uiActorsScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiActorsScaleVal" style="margin-left:.5rem">100%</span></label>
-    <label>Actor bubbles <input id="uiBubblesScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBubblesScaleVal" style="margin-left:.5rem">100%</span></label>
-    <label>Badges <input id="uiBadgesScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBadgesScaleVal" style="margin-left:.5rem">100%</span></label>
-    <label>Stars <input id="uiStarsScale" type="range" min="50" max="200" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiStarsScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Poster <input id="uiPosterScale" type="range" min="0" max="100" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiPosterScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Title <input id="uiTitleScale" type="range" min="0" max="100" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiTitleScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Tagline <input id="uiTaglineScale" type="range" min="0" max="100" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiTaglineScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Actors <input id="uiActorsScale" type="range" min="0" max="100" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiActorsScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Actor bubbles <input id="uiBubblesScale" type="range" min="0" max="100" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBubblesScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Badges <input id="uiBadgesScale" type="range" min="0" max="100" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiBadgesScaleVal" style="margin-left:.5rem">100%</span></label>
+    <label>Stars <input id="uiStarsScale" type="range" min="0" max="100" value="100" style="width:160px" oninput="document.getElementById(this.id+'Val').textContent=this.value+'%'"><span id="uiStarsScaleVal" style="margin-left:.5rem">100%</span></label>
     <div class="row" style="margin-top:12px">
       <button onclick="save()">Save Settings</button>
     </div>
