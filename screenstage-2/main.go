@@ -1367,6 +1367,14 @@ func connectedScreens() map[string]bool {
 
 func displayRunning(screen string) bool {
 	for _, p := range listProcPids() {
+		// skip zombies
+		stat, err := os.ReadFile(filepath.Join("/proc", p, "stat"))
+		if err == nil {
+			fields := strings.Fields(string(stat))
+			if len(fields) > 2 && fields[2] == "Z" {
+				continue
+			}
+		}
 		c := readCmdline(p)
 		if strings.Contains(c, "screenstage-display") && strings.Contains(c, "--screen="+screen) {
 			return true
