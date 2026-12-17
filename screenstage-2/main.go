@@ -989,7 +989,7 @@ func syncData() error {
 		if cr, ok := item["CommunityRating"].(float64); ok {
 			communityRating = cr
 		}
-		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,logo_path,clearart_path,actor_images,related_ids,is_3d,video_3d_format,aspect_ratio,audio_format,media_type,has_2d,has_3d,community_rating,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		metadataDB.Exec(`INSERT OR REPLACE INTO movies(id,library_id,library_type,title,tagline,year,official_rating,studio,actors_json,runtime_ticks,poster_path,backdrop_path,logo_path,clearart_path,actor_images,related_ids,is_3d,video_3d_format,aspect_ratio,audio_format,media_type,has_2d,has_3d,community_rating,last_synced) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			id, lib.id, lib.typ, title, tagline, year, rating, studio, string(actorsJSON), runtime, posterPath, backdropPath, logoPath, clearartPath, string(actorImagesJSON), string(relatedIDsJSON), is3D, video3DFormat, aspectRatio, audioFormat, mediaType, 0, 0, communityRating, time.Now().UnixMilli())
 		count++
 		syncMu.Lock()
