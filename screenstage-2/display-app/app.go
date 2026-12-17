@@ -58,6 +58,17 @@ type DisplayState struct {
 	ShowBackground   bool   `json:"ShowBackground"`
 	BgBlur           int    `json:"BgBlur"`
 	PosterShadow     int    `json:"PosterShadow"`
+	ScreenMargin     int    `json:"ScreenMargin"`
+	ElementPadding   float64 `json:"ElementPadding"`
+	GlobalScale      int    `json:"GlobalScale"`
+	AutoFit          bool   `json:"AutoFit"`
+	PosterScale      int    `json:"PosterScale"`
+	TitleScale       int    `json:"TitleScale"`
+	TaglineScale     int    `json:"TaglineScale"`
+	ActorsScale      int    `json:"ActorsScale"`
+	BubblesScale     int    `json:"BubblesScale"`
+	BadgesScale      int    `json:"BadgesScale"`
+	StarsScale       int    `json:"StarsScale"`
 	Has2D           bool    `json:"Has2D"`
 	Has3D           bool    `json:"Has3D"`
 	AspectRatio     string  `json:"AspectRatio"`
@@ -131,6 +142,37 @@ func (a *App) GetState() DisplayState {
 		}
 		if v, err := strconv.Atoi(getSetting("uiPosterShadow", "0")); err == nil {
 			state.PosterShadow = v
+		}
+		if v, err := strconv.Atoi(getSetting("uiScreenMargin", "4")); err == nil {
+			state.ScreenMargin = v
+		} else {
+			state.ScreenMargin = 4
+		}
+		if v, err := strconv.ParseFloat(getSetting("uiElementPadding", "0.5"), 64); err == nil {
+			state.ElementPadding = v
+		} else {
+			state.ElementPadding = 0.5
+		}
+		if v, err := strconv.Atoi(getSetting("uiGlobalScale", "100")); err == nil {
+			state.GlobalScale = v
+		} else {
+			state.GlobalScale = 100
+		}
+		state.AutoFit = getSetting("uiAutoFit", "true") == "true"
+		for _, kv := range []struct{ key string; dst *int }{
+			{"uiPosterScale", &state.PosterScale},
+			{"uiTitleScale", &state.TitleScale},
+			{"uiTaglineScale", &state.TaglineScale},
+			{"uiActorsScale", &state.ActorsScale},
+			{"uiBubblesScale", &state.BubblesScale},
+			{"uiBadgesScale", &state.BadgesScale},
+			{"uiStarsScale", &state.StarsScale},
+		} {
+			if v, err := strconv.Atoi(getSetting(kv.key, "100")); err == nil {
+				*kv.dst = v
+			} else {
+				*kv.dst = 100
+			}
 		}
 		if v, err := strconv.Atoi(getSetting("uiPosterDuration", "60")); err == nil && v > 0 {
 			posterDuration = v

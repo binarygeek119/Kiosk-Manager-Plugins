@@ -138,6 +138,20 @@ pre{background:#0f172a;padding:10px;border-radius:6px;overflow:auto;max-height:2
     <label>Poster shadow (0-100%, 0=off) <input id="uiPosterShadow" type="number" min="0" max="100" value="0" style="width:80px"></label>
     <h3>Poster Rotation</h3>
     <label>Display each poster for (seconds) <input id="uiPosterDuration" type="number" min="1" max="3600" value="60" style="width:80px"></label>
+
+    <h3>Layout & Scaling</h3>
+    <label>Screen margin (%) <input id="uiScreenMargin" type="number" min="0" max="20" value="4" style="width:80px"></label>
+    <label>Element padding (rem) <input id="uiElementPadding" type="number" min="0" max="4" step="0.1" value="0.5" style="width:80px"></label>
+    <label>Global scale (%) <input id="uiGlobalScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
+    <label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" id="uiAutoFit" checked/> Auto-fit to screen</label>
+    <h4>Per-element scale (%)</h4>
+    <label>Poster <input id="uiPosterScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
+    <label>Title <input id="uiTitleScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
+    <label>Tagline <input id="uiTaglineScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
+    <label>Actors <input id="uiActorsScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
+    <label>Actor bubbles <input id="uiBubblesScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
+    <label>Badges <input id="uiBadgesScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
+    <label>Stars <input id="uiStarsScale" type="number" min="50" max="200" value="100" style="width:80px"></label>
     <div class="row" style="margin-top:12px">
       <button onclick="save()">Save Settings</button>
     </div>
@@ -229,12 +243,23 @@ async function init(){
   document.getElementById('uiBgBlur').value=s.uiBgBlur||0;
   document.getElementById('uiPosterShadow').value=s.uiPosterShadow||0;
   document.getElementById('uiPosterDuration').value=s.uiPosterDuration||60;
+  document.getElementById('uiScreenMargin').value=s.uiScreenMargin||4;
+  document.getElementById('uiElementPadding').value=s.uiElementPadding||0.5;
+  document.getElementById('uiGlobalScale').value=s.uiGlobalScale||100;
+  document.getElementById('uiAutoFit').checked=s.uiAutoFit!=='false';
+  document.getElementById('uiPosterScale').value=s.uiPosterScale||100;
+  document.getElementById('uiTitleScale').value=s.uiTitleScale||100;
+  document.getElementById('uiTaglineScale').value=s.uiTaglineScale||100;
+  document.getElementById('uiActorsScale').value=s.uiActorsScale||100;
+  document.getElementById('uiBubblesScale').value=s.uiBubblesScale||100;
+  document.getElementById('uiBadgesScale').value=s.uiBadgesScale||100;
+  document.getElementById('uiStarsScale').value=s.uiStarsScale||100;
   document.getElementById('syncEnabled').checked=s.syncEnabled==='true';
   document.getElementById('syncAvoidDuplicates').checked=s.syncAvoidDuplicates!=='false';
   document.getElementById('syncShowSeries').checked=s.syncShowSeries!=='false';
   document.getElementById('syncShowRelated').checked=s.syncShowRelated==='true';
 }
-async function save(){document.getElementById('status').textContent='Saving...';const ml=Array.from(document.querySelectorAll('#movieLibs input[type=checkbox]:checked')).map(c=>c.value);const tl=Array.from(document.querySelectorAll('#threeLibs input[type=checkbox]:checked')).map(c=>c.value);try{const r=await fetch('/plugins/screenstage-2/proxy/api/save-settings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value,movieLibrary:ml,threeDLibrary:tl,playbackUsers:playbackUsers.value,playbackDevices:playbackDevices.value,uiShowIcons:document.getElementById('uiShowIcons').checked,uiTextMode:document.getElementById('uiTextMode').value,uiShowTagline:document.getElementById('uiShowTagline').checked,uiShowPlot:document.getElementById('uiShowPlot').checked,uiShowBoth:document.getElementById('uiShowBoth').checked,uiTaglineDuration:document.getElementById('uiTaglineDuration').value,uiShowActorNames:document.getElementById('uiShowActorNames').checked,uiShowActorBubbles:document.getElementById('uiShowActorBubbles').checked,uiType2d3dMode:document.getElementById('uiType2d3dMode').value,uiType2d3dSwapTime:document.getElementById('uiType2d3dSwapTime').value,uiTrimYear:document.getElementById('uiTrimYear').checked,uiShowYear:document.getElementById('uiShowYear').checked,uiShowBackground:document.getElementById('uiShowBackground').checked,uiBgBlur:document.getElementById('uiBgBlur').value,uiPosterShadow:document.getElementById('uiPosterShadow').value,uiPosterDuration:document.getElementById('uiPosterDuration').value,syncEnabled:document.getElementById('syncEnabled').checked,syncAvoidDuplicates:document.getElementById('syncAvoidDuplicates').checked,syncShowSeries:document.getElementById('syncShowSeries').checked,syncShowRelated:document.getElementById('syncShowRelated').checked})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();document.getElementById('status').textContent=d.message||'Saved';document.getElementById('status2').textContent=d.message||'Saved'}catch(e){document.getElementById('status').textContent='Save failed: '+e;document.getElementById('status2').textContent='Save failed: '+e}}
+async function save(){document.getElementById('status').textContent='Saving...';const ml=Array.from(document.querySelectorAll('#movieLibs input[type=checkbox]:checked')).map(c=>c.value);const tl=Array.from(document.querySelectorAll('#threeLibs input[type=checkbox]:checked')).map(c=>c.value);try{const r=await fetch('/plugins/screenstage-2/proxy/api/save-settings',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value,movieLibrary:ml,threeDLibrary:tl,playbackUsers:playbackUsers.value,playbackDevices:playbackDevices.value,uiShowIcons:document.getElementById('uiShowIcons').checked,uiTextMode:document.getElementById('uiTextMode').value,uiShowTagline:document.getElementById('uiShowTagline').checked,uiShowPlot:document.getElementById('uiShowPlot').checked,uiShowBoth:document.getElementById('uiShowBoth').checked,uiTaglineDuration:document.getElementById('uiTaglineDuration').value,uiShowActorNames:document.getElementById('uiShowActorNames').checked,uiShowActorBubbles:document.getElementById('uiShowActorBubbles').checked,uiType2d3dMode:document.getElementById('uiType2d3dMode').value,uiType2d3dSwapTime:document.getElementById('uiType2d3dSwapTime').value,uiTrimYear:document.getElementById('uiTrimYear').checked,uiShowYear:document.getElementById('uiShowYear').checked,uiShowBackground:document.getElementById('uiShowBackground').checked,uiBgBlur:document.getElementById('uiBgBlur').value,uiPosterShadow:document.getElementById('uiPosterShadow').value,uiPosterDuration:document.getElementById('uiPosterDuration').value,uiScreenMargin:document.getElementById('uiScreenMargin').value,uiElementPadding:document.getElementById('uiElementPadding').value,uiGlobalScale:document.getElementById('uiGlobalScale').value,uiAutoFit:document.getElementById('uiAutoFit').checked,uiPosterScale:document.getElementById('uiPosterScale').value,uiTitleScale:document.getElementById('uiTitleScale').value,uiTaglineScale:document.getElementById('uiTaglineScale').value,uiActorsScale:document.getElementById('uiActorsScale').value,uiBubblesScale:document.getElementById('uiBubblesScale').value,uiBadgesScale:document.getElementById('uiBadgesScale').value,uiStarsScale:document.getElementById('uiStarsScale').value,syncEnabled:document.getElementById('syncEnabled').checked,syncAvoidDuplicates:document.getElementById('syncAvoidDuplicates').checked,syncShowSeries:document.getElementById('syncShowSeries').checked,syncShowRelated:document.getElementById('syncShowRelated').checked})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();document.getElementById('status').textContent=d.message||'Saved';document.getElementById('status2').textContent=d.message||'Saved'}catch(e){document.getElementById('status').textContent='Save failed: '+e;document.getElementById('status2').textContent='Save failed: '+e}}
 async function loadLibraries(){document.getElementById('status').textContent='Loading libraries...';try{const r=await fetch('/plugins/screenstage-2/proxy/api/libraries',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({jellyfinUrl:url.value,apiKey:key.value,userId:user.value})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();const movieBox=document.getElementById('movieLibs');const threeBox=document.getElementById('threeLibs');movieBox.innerHTML='';threeBox.innerHTML='';
 (d.libraries||[]).forEach(x=>{
   const mkSwitch=(box,checked)=>{

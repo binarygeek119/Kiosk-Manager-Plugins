@@ -4,15 +4,32 @@
 <meta charset="utf-8">
 <title>ScreenStage 2</title>
 <style>
+  :root{--screen-margin:4;--element-padding:0.5;--auto-scale:1;--global-scale:1;--poster-scale:1;--title-scale:1;--tagline-scale:1;--actors-scale:1;--bubbles-scale:1;--badges-scale:1;--stars-scale:1}
   html,body{margin:0;height:100%;background:#050505;color:#fff;font-family:system-ui;overflow:hidden}
-  main{height:100%;display:grid;grid-template-rows:80% 20%;background:#050505 center/cover no-repeat}
-  .poster{background:center/contain no-repeat;width:100%;height:100%}
-  .info{padding:1vh 4vw;background:#111;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
-  h1{font-size:clamp(16px,3vw,48px);margin:.1em 0}
-  p{font-size:clamp(11px,1.4vw,20px);margin:.2em 0;color:#ddd}
+  main{height:100%;display:grid;grid-template-rows:80% 20%;background:#050505 center/cover no-repeat;box-sizing:border-box;padding:calc(var(--screen-margin)*1%)}
+  body[data-orientation="landscape"] main{grid-template-columns:60% 40%;grid-template-rows:100%}
+  .poster{background:center/contain no-repeat;width:100%;height:100%;box-sizing:border-box}
+  .info{padding:calc(var(--element-padding)*1rem);background:#111;display:flex;flex-direction:column;justify-content:center;overflow:hidden;gap:calc(var(--element-padding)*0.5rem)}
+  h1{font-size:calc(clamp(16px,3vw,48px)*var(--auto-scale)*var(--global-scale)*var(--title-scale));margin:.1em 0}
+  p{font-size:calc(clamp(11px,1.4vw,20px)*var(--auto-scale)*var(--global-scale));margin:.2em 0;color:#ddd}
+  #tagline{font-size:calc(clamp(11px,1.4vw,20px)*var(--auto-scale)*var(--global-scale)*var(--tagline-scale))}
+  #actors{font-size:calc(clamp(11px,1.4vw,20px)*var(--auto-scale)*var(--global-scale)*var(--actors-scale))}
+  .meta{display:flex;gap:2vw;flex-wrap:wrap;align-items:center}
+  #logo{max-height:calc(8vh*var(--auto-scale)*var(--global-scale)*var(--title-scale));max-width:60%;margin:.2em 0;display:none}
+  #clearart{max-height:calc(6vh*var(--auto-scale)*var(--global-scale)*var(--title-scale));max-width:60%;margin:.2em 0;display:none}
+  #type3d,#type3d2,#mediaType,#aspectRatio,#audioFormat,#mediaServer{height:calc(clamp(24px,4vh,48px)*var(--auto-scale)*var(--global-scale)*var(--badges-scale));vertical-align:middle;margin-left:.5rem}
+  #actorBubbles img{width:calc(clamp(32px,6vh,64px)*var(--auto-scale)*var(--global-scale)*var(--bubbles-scale));height:calc(clamp(32px,6vh,64px)*var(--auto-scale)*var(--global-scale)*var(--bubbles-scale))}
+  #stars img{height:calc(clamp(16px,3vh,32px)*var(--auto-scale)*var(--global-scale)*var(--stars-scale))}
+  .mpa-img{height:calc(clamp(24px,4vh,48px)*var(--auto-scale)*var(--global-scale)*var(--badges-scale));vertical-align:middle;margin-left:.5rem}
+  .empty{display:grid;place-items:center;height:100%;font-size:2rem}
   .bar{height:8px;background:#444;border-radius:8px}
   .fill{height:100%;background:#39d98a;border-radius:8px}
   .meta{display:flex;gap:2vw;flex-wrap:wrap;align-items:center}
+  #logo{max-height:calc(8vh*var(--auto-scale)*var(--global-scale)*var(--title-scale));max-width:60%;margin:.2em 0;display:none}
+  #clearart{max-height:calc(6vh*var(--auto-scale)*var(--global-scale)*var(--title-scale));max-width:60%;margin:.2em 0;display:none}
+  #type3d,#type3d2,#mediaType,#aspectRatio,#audioFormat,#mediaServer{height:calc(clamp(24px,4vh,48px)*var(--auto-scale)*var(--global-scale)*var(--badges-scale));vertical-align:middle;margin-left:.5rem}
+  #actorBubbles img{width:calc(clamp(32px,6vh,64px)*var(--auto-scale)*var(--global-scale)*var(--bubbles-scale));height:calc(clamp(32px,6vh,64px)*var(--auto-scale)*var(--global-scale)*var(--bubbles-scale))}
+  #stars img{height:calc(clamp(16px,3vh,32px)*var(--auto-scale)*var(--global-scale)*var(--stars-scale))}
   .mpa-img{height:clamp(24px,4vh,48px);vertical-align:middle;margin-left:.5rem}
   .empty{display:grid;place-items:center;height:100%;font-size:2rem}
 </style>
@@ -22,8 +39,8 @@
   <div id="bg" style="position:absolute;inset:0;z-index:0;background:#050505 center/cover no-repeat;pointer-events:none;display:none"></div>
   <div class="poster" id="poster" style="position:relative;z-index:1"></div>
   <section class="info" style="position:relative;z-index:1">
-    <img id="logo" style="max-height:8vh;max-width:60%;margin:.2em 0;display:none" alt="" />
-    <img id="clearart" style="max-height:6vh;max-width:60%;margin:.2em 0;display:none" alt="" />
+    <img id="logo" style="max-width:60%;margin:.2em 0;display:none" alt="" />
+    <img id="clearart" style="max-width:60%;margin:.2em 0;display:none" alt="" />
     <h1 id="title"></h1>
     <p id="year" style="display:none;font-size:clamp(12px,1.6vw,24px);color:#94a3b8;margin:.1em 0"></p>
     <p id="tagline"></p>
@@ -62,6 +79,22 @@ async function refresh() {
     }
     document.getElementById('empty').style.display='none';
     document.getElementById('main').style.display='grid';
+    // responsive layout vars
+    const autoFit = state.AutoFit !== false;
+    const autoScale = autoFit ? Math.min(window.innerWidth/480, window.innerHeight/640) : 1;
+    const gScale = (state.GlobalScale||100)/100;
+    document.documentElement.style.setProperty('--screen-margin', state.ScreenMargin ?? 4);
+    document.documentElement.style.setProperty('--element-padding', state.ElementPadding ?? 0.5);
+    document.documentElement.style.setProperty('--auto-scale', autoScale);
+    document.documentElement.style.setProperty('--global-scale', gScale);
+    document.documentElement.style.setProperty('--poster-scale', (state.PosterScale||100)/100);
+    document.documentElement.style.setProperty('--title-scale', (state.TitleScale||100)/100);
+    document.documentElement.style.setProperty('--tagline-scale', (state.TaglineScale||100)/100);
+    document.documentElement.style.setProperty('--actors-scale', (state.ActorsScale||100)/100);
+    document.documentElement.style.setProperty('--bubbles-scale', (state.BubblesScale||100)/100);
+    document.documentElement.style.setProperty('--badges-scale', (state.BadgesScale||100)/100);
+    document.documentElement.style.setProperty('--stars-scale', (state.StarsScale||100)/100);
+    document.body.dataset.orientation = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
     const showIcons = state.ShowIcons !== false;
     // Icons visibility
     document.getElementById('rating').style.display = (showIcons && state.Rating) ? 'inline-block' : 'none';
@@ -297,6 +330,7 @@ async function refresh() {
     document.getElementById('main').style.display = 'none';
   }
 }
+window.addEventListener("resize", function(){ document.body.dataset.orientation = window.innerWidth > window.innerHeight ? "landscape" : "portrait"; });
 function startRefresh() {
   setInterval(refresh, 1000);
   refresh();
