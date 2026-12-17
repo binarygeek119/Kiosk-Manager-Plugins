@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>ScreenStage 2</title>
 <style>
-  :root{--screen-margin:4;--element-padding:0.5;--auto-scale:1;--global-scale:1;--poster-scale:1;--title-scale:1;--tagline-scale:1;--actors-scale:1;--bubbles-scale:1;--badges-scale:1;--stars-scale:1;--poster-texture:none;--poster-texture-opacity:0;--background-texture:none;--background-texture-opacity:0;--poster-dim:1;--background-dim:1}
+  :root{--screen-margin:4;--element-padding:0.5;--auto-scale:1;--global-scale:1;--poster-scale:1;--title-scale:1;--tagline-scale:1;--actors-scale:1;--bubbles-scale:1;--badges-scale:1;--stars-scale:1;--poster-texture:none;--poster-texture-opacity:0;--background-texture:none;--background-texture-opacity:0;--poster-dim:1;--background-dim:1;--color-opacity:1}
   html,body{margin:0;height:100%;background:#050505;color:#fff;font-family:system-ui;overflow:hidden}
   main{height:100%;display:grid;grid-template-rows:80% 20%;background:#050505 center/cover no-repeat;box-sizing:border-box}
   body[data-orientation="landscape"] main{grid-template-columns:60% 40%;grid-template-rows:100%}
@@ -43,7 +43,7 @@
   
   /* New layout sections */
   .title-row{
-    background: rgba(0, 255, 0, 0.1);
+    background: rgba(0, 255, 0, calc(0.1 * var(--color-opacity)));
     padding: calc(var(--element-padding)*0.5rem);
     margin-bottom: calc(var(--element-padding)*0.3rem);
     display: flex;
@@ -71,7 +71,7 @@
   }
   
   .tagline-row{
-    background: rgba(255, 165, 0, 0.1);
+    background: rgba(255, 165, 0, calc(0.1 * var(--color-opacity)));
     padding: calc(var(--element-padding)*0.3rem);
     margin-bottom: calc(var(--element-padding)*0.3rem);
     overflow: hidden;
@@ -92,7 +92,7 @@
   }
   
   .metadata-row{
-    background: rgba(255, 0, 0, 0.05);
+    background: rgba(255, 0, 0, calc(0.05 * var(--color-opacity)));
     padding: calc(var(--element-padding)*0.5rem);
     margin-bottom: calc(var(--element-padding)*0.3rem);
     flex-grow: 1;
@@ -106,7 +106,7 @@
   }
   
   .icons-row{
-    background: rgba(0, 0, 255, 0.1);
+    background: rgba(0, 0, 255, calc(0.1 * var(--color-opacity)));
     padding: calc(var(--element-padding)*0.5rem);
     padding-bottom: calc(var(--element-padding)*2rem);
     display: flex;
@@ -203,6 +203,7 @@ async function refresh() {
     document.documentElement.style.setProperty('--background-texture-opacity', (state.BackgroundTextureStrength||0)/100);
     document.documentElement.style.setProperty('--poster-dim', 1 - (state.PosterDim||0)/100);
     document.documentElement.style.setProperty('--background-dim', 1 - (state.BackgroundDim||0)/100);
+    document.documentElement.style.setProperty('--color-opacity', state.ColorCodedAreas ? 1 : 0);
     const showIcons = state.ShowIcons !== false;
     // Icons visibility
     document.getElementById('rating').style.display = (showIcons && state.Rating) ? 'inline-block' : 'none';

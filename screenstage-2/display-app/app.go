@@ -79,6 +79,7 @@ type DisplayState struct {
 	BackgroundTextureStrength int  `json:"BackgroundTextureStrength"`
 	PosterDim             int    `json:"PosterDim"`
 	BackgroundDim         int    `json:"BackgroundDim"`
+	ColorCodedAreas       bool   `json:"ColorCodedAreas"`
 	Has2D                bool    `json:"Has2D"`
 	Has3D                bool    `json:"Has3D"`
 	AspectRatio          string  `json:"AspectRatio"`
