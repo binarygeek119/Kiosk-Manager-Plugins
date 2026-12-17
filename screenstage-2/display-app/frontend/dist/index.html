@@ -39,14 +39,15 @@
 <body>
 <main id="main" style="display:none;position:relative">
   <div id="bg" style="position:absolute;inset:0;z-index:0;background:#050505 center/cover no-repeat;pointer-events:none;display:none"></div>
-  <div class="poster" id="poster" style="position:relative;z-index:1"></div>
+  <div class="poster" id="poster" style="position:relative;z-index:1">
+    <div id="actorBubbles" style="position:absolute;display:none;flex-direction:column;gap:1vh;align-items:center;z-index:2"></div>
+  </div>
   <section class="info" style="position:relative;z-index:1">
     <img id="logo" style="max-width:60%;margin:.2em 0;display:none" alt="" />
     <img id="clearart" style="max-width:60%;margin:.2em 0;display:none" alt="" />
     <h1 id="title"></h1>
     <p id="year" style="display:none;font-size:clamp(12px,1.6vw,24px);color:#94a3b8;margin:.1em 0"></p>
     <p id="tagline"></p>
-    <div id="actorBubbles" style="display:flex;gap:1vw;flex-wrap:wrap;margin:.5em 0"></div>
     <div class="meta" style="justify-content:space-between;width:100%">
       <div style="display:flex;gap:2vw;flex-wrap:wrap;align-items:center">
         <p id="actors"></p>
@@ -228,6 +229,28 @@ async function refresh() {
         });
         bubblesEl.innerHTML = html;
         bubblesEl.style.display = 'flex';
+        // position bubbles in background gap beside poster
+        const pc = document.getElementById('poster');
+        const img = new Image();
+        img.onload = function() {
+          const cw = pc.clientWidth;
+          const ch = pc.clientHeight;
+          const scale = Math.min(cw / img.naturalWidth, ch / img.naturalHeight);
+          const pw = img.naturalWidth * scale;
+          const ph = img.naturalHeight * scale;
+          const gap = (cw - pw) / 2;
+          if (gap > 40) {
+            bubblesEl.style.left = (pw + gap + 4) + 'px';
+            bubblesEl.style.top = ((ch - ph) / 2 + 4) + 'px';
+            bubblesEl.style.width = (gap - 8) + 'px';
+            bubblesEl.style.height = (ph - 8) + 'px';
+            bubblesEl.style.overflow = 'hidden';
+          } else {
+            // not enough side space; hide to avoid overlapping poster
+            bubblesEl.style.display = 'none';
+          }
+        };
+        img.src = state.Poster || '';
       } catch(e) { bubblesEl.style.display = 'none'; }
     } else {
       bubblesEl.style.display = 'none';
