@@ -30,6 +30,8 @@ type DisplayState struct {
 	Title                string  `json:"Title"`
 	Year                 int     `json:"Year"`
 	Tagline              string  `json:"Tagline"`
+	Plot                 string  `json:"Plot"`
+	TaglineMode          string  `json:"TaglineMode"`
 	Actors               string  `json:"Actors"`
 	Studio               string  `json:"Studio"`
 	Rating               string  `json:"Rating"`

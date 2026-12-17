@@ -40,7 +40,7 @@
 <main id="main" style="display:none;position:relative">
   <div id="bg" style="position:absolute;inset:0;z-index:0;background:#050505 center/cover no-repeat;pointer-events:none;display:none"></div>
   <div class="poster" id="poster" style="position:relative;z-index:1">
-    <div id="actorBubbles" style="position:absolute;display:none;flex-direction:column;gap:1vh;align-items:center;z-index:2"></div>
+    <div id="actorBubblesLeft" style="position:absolute;left:0;top:0;display:none;flex-direction:column;gap:1vh;align-items:center;z-index:2"></div><div id="actorBubblesRight" style="position:absolute;right:0;top:0;display:none;flex-direction:column;gap:1vh;align-items:center;z-index:2"></div>
   </div>
   <section class="info" style="position:relative;z-index:1">
     <img id="logo" style="max-width:60%;margin:.2em 0;display:none" alt="" />
@@ -217,19 +217,25 @@ async function refresh() {
     document.getElementById('actors').style.display = state.ShowActorNames ? 'block' : 'none';
     document.getElementById('studio').textContent = 'Studio: ' + (state.Studio || '');
     // Actor bubbles
-    const bubblesEl = document.getElementById('actorBubbles');
+    const bubblesLeftEl = document.getElementById('actorBubblesLeft');
+    const bubblesRightEl = document.getElementById('actorBubblesRight');
     if (state.ShowActorBubbles && state.ActorImagesData) {
       try {
         const actors = JSON.parse(state.ActorImagesData);
         const names = (state.Actors || '').split(', ');
-        let html = '';
+        // split actors: odd index right, even index left (or vice versa)
+        let leftHtml = '';
+        let rightHtml = '';
         actors.forEach((src, i) => {
           const name = names[i] || '';
-          html += '<div style="text-align:center"><img src="' + src + '" style="width:clamp(32px,6vh,64px);height:clamp(32px,6vh,64px);border-radius:50%;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.5)" /><div style="font-size:clamp(8px,1.2vw,14px);color:#ddd;margin-top:2px;text-shadow:0 1px 3px rgba(0,0,0,.8)">' + name + '</div></div>';
+          const html = '<div style="text-align:center"><img src="' + src + '" style="width:clamp(32px,6vh,64px);height:clamp(32px,6vh,64px);border-radius:50%;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.5)" /><div style="font-size:clamp(8px,1.2vw,14px);color:#ddd;margin-top:2px;text-shadow:0 1px 3px rgba(0,0,0,.8)">' + name + '</div></div>';
+          if (i % 2 === 0) leftHtml += html; else rightHtml += html;
         });
-        bubblesEl.innerHTML = html;
-        bubblesEl.style.display = 'flex';
-        // position bubbles in background gap beside poster
+        bubblesLeftEl.innerHTML = leftHtml;
+        bubblesRightEl.innerHTML = rightHtml;
+        bubblesLeftEl.style.display = 'flex';
+        bubblesRightEl.style.display = 'flex';
+        // position bubbles in background gaps beside poster
         const pc = document.getElementById('poster');
         const img = new Image();
         img.onload = function() {
@@ -240,20 +246,27 @@ async function refresh() {
           const ph = img.naturalHeight * scale;
           const gap = (cw - pw) / 2;
           if (gap > 40) {
-            bubblesEl.style.left = (pw + gap + 4) + 'px';
-            bubblesEl.style.top = ((ch - ph) / 2 + 4) + 'px';
-            bubblesEl.style.width = (gap - 8) + 'px';
-            bubblesEl.style.height = (ph - 8) + 'px';
-            bubblesEl.style.overflow = 'hidden';
+            const top = (ch - ph) / 2 + 4;
+            const height = ph - 8;
+            const width = gap - 8;
+            bubblesLeftEl.style.top = top + 'px';
+            bubblesLeftEl.style.width = width + 'px';
+            bubblesLeftEl.style.height = height + 'px';
+            bubblesLeftEl.style.overflow = 'hidden';
+            bubblesRightEl.style.top = top + 'px';
+            bubblesRightEl.style.width = width + 'px';
+            bubblesRightEl.style.height = height + 'px';
+            bubblesRightEl.style.overflow = 'hidden';
           } else {
-            // not enough side space; hide to avoid overlapping poster
-            bubblesEl.style.display = 'none';
+            bubblesLeftEl.style.display = 'none';
+            bubblesRightEl.style.display = 'none';
           }
         };
         img.src = state.Poster || '';
-      } catch(e) { bubblesEl.style.display = 'none'; }
+      } catch(e) { bubblesLeftEl.style.display = 'none'; bubblesRightEl.style.display = 'none'; }
     } else {
-      bubblesEl.style.display = 'none';
+      bubblesLeftEl.style.display = 'none';
+      bubblesRightEl.style.display = 'none';
     }
     const typeEl = document.getElementById('type3d');
     const typeEl2 = document.getElementById('type3d2');
