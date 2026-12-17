@@ -105,7 +105,8 @@ async function refresh() {
     document.getElementById('aspectRatio').style.display = (showIcons && state.AspectRatio) ? 'inline-block' : 'none';
     document.getElementById('audioFormat').style.display = (showIcons && state.AudioFormat) ? 'inline-block' : 'none';
     document.getElementById('mediaType').style.display = (showIcons && state.MediaType) ? 'inline-block' : 'none';
-    document.getElementById('type3d').style.display = showIcons ? 'inline-block' : 'none';
+    const showType = showIcons && (state.Has2D || state.Has3D || state.Is3D);
+    document.getElementById('type3d').style.display = showType ? 'inline-block' : 'none';
     document.getElementById('type3d2').style.display = 'none';
     // Text mode: text/logo/clearart
     const logoEl = document.getElementById('logo');
